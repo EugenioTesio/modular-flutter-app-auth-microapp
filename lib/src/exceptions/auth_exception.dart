@@ -44,7 +44,7 @@ enum AuthExceptionType {
 /// ```dart
 /// return const Err(AuthException(type: AuthExceptionType.invalidCredentials));
 /// ```
-final class AuthException extends Equatable implements Exception {
+final class AuthException implements Exception {
   /// Creates an auth exception.
   ///
   /// Parameters:
@@ -60,7 +60,13 @@ final class AuthException extends Equatable implements Exception {
   final ApiException? apiException;
 
   @override
-  List<Object?> get props => [type, apiException];
+  bool operator ==(Object other) =>
+      other is AuthException &&
+      other.type == type &&
+      other.apiException == apiException;
+
+  @override
+  int get hashCode => Object.hash(type, apiException);
 
   /// Returns a description with the [type], and the type of [apiException]
   /// when there is one.

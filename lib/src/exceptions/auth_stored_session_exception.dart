@@ -1,5 +1,3 @@
-import 'package:foundations/foundations.dart';
-
 /// Type of reason a stored session can't be read back.
 enum AuthStoredSessionExceptionType {
   /// The value isn't a JSON object, or the store couldn't read it.
@@ -21,7 +19,7 @@ enum AuthStoredSessionExceptionType {
 /// type says that the value itself is wrong.
 ///
 /// Its description names only the [type], never the stored value.
-final class AuthStoredSessionException extends Equatable implements Exception {
+final class AuthStoredSessionException implements Exception {
   /// Creates a stored-session exception.
   ///
   /// Parameters:
@@ -32,7 +30,11 @@ final class AuthStoredSessionException extends Equatable implements Exception {
   final AuthStoredSessionExceptionType type;
 
   @override
-  List<Object?> get props => [type];
+  bool operator ==(Object other) =>
+      other is AuthStoredSessionException && other.type == type;
+
+  @override
+  int get hashCode => type.hashCode;
 
   /// Returns a description with the [type] only.
   @override

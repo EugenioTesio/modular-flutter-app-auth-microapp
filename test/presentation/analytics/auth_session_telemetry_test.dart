@@ -2,10 +2,12 @@
 import 'package:auth_microapp/auth_microapp.dart';
 import 'package:auth_microapp/src/domain/auth_session_keeper.dart';
 import 'package:auth_microapp/src/domain/entities/auth_session_end_reason.dart';
-import 'package:auth_microapp/src/domain/entities/auth_session_event.dart';
+import 'package:auth_microapp/src/domain/events/auth_session_event.dart';
 import 'package:auth_microapp/src/presentation/analytics/auth_session_telemetry.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/auth_test_state_adapters.dart';
 
 void main() {
   late AuthSessionKeeper keeper;
@@ -16,7 +18,7 @@ void main() {
   late List<CoreAnalyticsEvent> events;
 
   setUp(() {
-    keeper = AuthSessionKeeper();
+    keeper = AuthSessionKeeper(stateAdapter: AuthTestStateAdapters.riverpod);
     logger = CoreAppLogger();
     analytics = CoreAnalytics();
     entries = [];

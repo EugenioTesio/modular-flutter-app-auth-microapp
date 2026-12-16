@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:auth_microapp/src/data/models/auth_stored_session_model.dart';
 import 'package:auth_microapp/src/domain/entities/auth_session.dart';
 import 'package:auth_microapp/src/domain/entities/auth_tokens.dart';
+import 'package:auth_microapp/src/domain/mappers/auth_stored_session_mapper.dart';
 import 'package:foundations/foundations.dart';
 
 /// Sessions the auth micro app's unit tests start from.
@@ -12,7 +12,7 @@ abstract final class AuthTestSessions {
   /// Parameters:
   /// * [session] - The session to store.
   static String stored(AuthSession session) =>
-      jsonEncode(AuthStoredSessionModel.fromEntity(session).toJson());
+      jsonEncode(AuthStoredSessionMapper.fromEntity(session).toJson());
 
   /// Identity of [ada].
   static const UserIdentity adaIdentity = UserIdentity(

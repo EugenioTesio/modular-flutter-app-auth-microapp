@@ -1,7 +1,6 @@
+/// @docImport 'package:foundations/foundations.dart';
 /// @docImport 'auth_token_model.dart';
 library;
-
-import 'package:foundations/foundations.dart';
 
 /// Model of the user a backend signed in, as a data source reads it.
 ///
@@ -9,7 +8,8 @@ import 'package:foundations/foundations.dart';
 /// or write it to JSON.
 ///
 /// This is **not** [UserIdentity], the entity the rest of the app sees: the
-/// auth micro app turns this model into one with [toEntity].
+/// auth micro app's repository turns this model into one, so a data source
+/// never builds entities.
 ///
 /// Rules:
 /// * [userId] is opaque, stable, and never empty: never an email address or
@@ -27,7 +27,7 @@ import 'package:foundations/foundations.dart';
 /// ```dart
 /// final user = AuthUserModel.fromJson(body['user'] as Map<String, Object?>);
 /// ```
-final class AuthUserModel extends Equatable {
+final class AuthUserModel {
   /// Creates a user model.
   ///
   /// Parameters:
@@ -64,17 +64,6 @@ final class AuthUserModel extends Equatable {
     },
   );
 
-  /// Creates a user model from the entity.
-  ///
-  /// Parameters:
-  /// * [identity] - The signed-in user; its phone number and custom
-  ///   properties are dropped.
-  factory AuthUserModel.fromEntity(UserIdentity identity) => AuthUserModel(
-    userId: identity.userId,
-    displayName: identity.displayName,
-    email: identity.email,
-  );
-
   /// Opaque, stable id of the user.
   final String userId;
 
@@ -90,13 +79,6 @@ final class AuthUserModel extends Equatable {
     'display_name': ?displayName,
     'email': ?email,
   };
-
-  /// Returns the entity the rest of the app sees.
-  UserIdentity toEntity() =>
-      UserIdentity(userId: userId, displayName: displayName, email: email);
-
-  @override
-  List<Object?> get props => [userId, displayName, email];
 
   /// Returns a description that says only which values are present.
   @override

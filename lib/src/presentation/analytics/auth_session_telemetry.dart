@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:foundations/foundations.dart';
 
 import '../../domain/auth_session_keeper.dart';
-import '../../domain/entities/auth_session_event.dart';
+import '../../domain/events/auth_session_event.dart';
 import 'auth_analytics_events.dart';
 
 /// Listener that turns the session keeper's events into logs and analytics.

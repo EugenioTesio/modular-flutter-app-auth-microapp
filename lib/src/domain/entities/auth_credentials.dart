@@ -21,6 +21,17 @@ final class AuthCredentials extends Equatable {
   /// Password, as typed. Never trimmed, stored, or logged.
   final String password;
 
+  /// Returns a copy with another username or password.
+  ///
+  /// Parameters:
+  /// * [username] - Optional new username; `null` keeps this one.
+  /// * [password] - Optional new password; `null` keeps this one.
+  AuthCredentials copyWith({String? username, String? password}) =>
+      AuthCredentials(
+        username: username ?? this.username,
+        password: password ?? this.password,
+      );
+
   @override
   List<Object?> get props => [username, password];
 

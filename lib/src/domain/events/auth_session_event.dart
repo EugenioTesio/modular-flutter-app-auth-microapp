@@ -1,19 +1,18 @@
-import 'package:foundations/foundations.dart';
-
 import '../../exceptions/auth_exception.dart';
-import 'auth_session_end_reason.dart';
+import '../entities/auth_session_end_reason.dart';
 
 /// Event that the session keeper and the use cases report, for the logs and
 /// the analytics.
 ///
+/// This is **not** an entity: it is a report of something that happened, so
+/// it has no copy. Two events of the same type with the same values are
+/// equal.
+///
 /// No event holds a username, a password, or a token, so its description may
 /// list its values.
-sealed class AuthSessionEvent extends Equatable {
+sealed class AuthSessionEvent {
   /// Creates an event.
   const AuthSessionEvent();
-
-  @override
-  List<Object?> get props => const [];
 }
 
 /// Event reported when the stored session has been read at startup.
@@ -28,13 +27,29 @@ final class AuthSessionRestoredEvent extends AuthSessionEvent {
   final bool signedIn;
 
   @override
-  List<Object?> get props => [signedIn];
+  bool operator ==(Object other) =>
+      other is AuthSessionRestoredEvent && other.signedIn == signedIn;
+
+  @override
+  int get hashCode => Object.hash(AuthSessionRestoredEvent, signedIn);
+
+  @override
+  String toString() => 'AuthSessionRestoredEvent(signedIn: $signedIn)';
 }
 
 /// Event reported when a sign-in has published the signed-in state.
 final class AuthSignedInEvent extends AuthSessionEvent {
   /// Creates a signed-in event.
   const AuthSignedInEvent();
+
+  @override
+  bool operator ==(Object other) => other is AuthSignedInEvent;
+
+  @override
+  int get hashCode => (AuthSignedInEvent).hashCode;
+
+  @override
+  String toString() => 'AuthSignedInEvent()';
 }
 
 /// Event reported when a sign-in answered with an exception.
@@ -49,7 +64,14 @@ final class AuthSignInExceptionEvent extends AuthSessionEvent {
   final AuthExceptionType type;
 
   @override
-  List<Object?> get props => [type];
+  bool operator ==(Object other) =>
+      other is AuthSignInExceptionEvent && other.type == type;
+
+  @override
+  int get hashCode => Object.hash(AuthSignInExceptionEvent, type);
+
+  @override
+  String toString() => 'AuthSignInExceptionEvent(${type.name})';
 }
 
 /// Event reported when a renewal replaced the tokens.
@@ -64,13 +86,31 @@ final class AuthTokensRenewedEvent extends AuthSessionEvent {
   final bool refreshTokenRotated;
 
   @override
-  List<Object?> get props => [refreshTokenRotated];
+  bool operator ==(Object other) =>
+      other is AuthTokensRenewedEvent &&
+      other.refreshTokenRotated == refreshTokenRotated;
+
+  @override
+  int get hashCode => Object.hash(AuthTokensRenewedEvent, refreshTokenRotated);
+
+  @override
+  String toString() =>
+      'AuthTokensRenewedEvent(refreshTokenRotated: $refreshTokenRotated)';
 }
 
 /// Event reported when a renewal answered after its session had ended.
 final class AuthLateRenewalDiscardedEvent extends AuthSessionEvent {
   /// Creates a late-renewal event.
   const AuthLateRenewalDiscardedEvent();
+
+  @override
+  bool operator ==(Object other) => other is AuthLateRenewalDiscardedEvent;
+
+  @override
+  int get hashCode => (AuthLateRenewalDiscardedEvent).hashCode;
+
+  @override
+  String toString() => 'AuthLateRenewalDiscardedEvent()';
 }
 
 /// Event reported when the session ended.
@@ -85,5 +125,12 @@ final class AuthSessionEndedEvent extends AuthSessionEvent {
   final AuthSessionEndReason reason;
 
   @override
-  List<Object?> get props => [reason];
+  bool operator ==(Object other) =>
+      other is AuthSessionEndedEvent && other.reason == reason;
+
+  @override
+  int get hashCode => Object.hash(AuthSessionEndedEvent, reason);
+
+  @override
+  String toString() => 'AuthSessionEndedEvent(${reason.name})';
 }

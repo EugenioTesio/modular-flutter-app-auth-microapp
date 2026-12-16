@@ -17,16 +17,13 @@ void main() {
       // When
       final model = AuthTokenModel.fromJson(signInJson);
       // Then
-      expect(
-        model,
-        const AuthTokenModel(
-          accessToken: 'at-secret',
-          accessTokenLifetimeSeconds: 900,
-          refreshToken: 'rt-secret',
-          refreshTokenLifetimeSeconds: 2592000,
-          user: AuthUserModel(userId: 'u-1', displayName: 'Ada'),
-        ),
-      );
+      expect(model.accessToken, 'at-secret');
+      expect(model.accessTokenLifetimeSeconds, 900);
+      expect(model.refreshToken, 'rt-secret');
+      expect(model.refreshTokenLifetimeSeconds, 2592000);
+      expect(model.user?.userId, 'u-1');
+      expect(model.user?.displayName, 'Ada');
+      expect(model.user?.email, isNull);
     });
 
     test('When it goes to JSON and back, Then the JSON is the same', () {

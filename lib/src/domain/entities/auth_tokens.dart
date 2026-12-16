@@ -53,6 +53,27 @@ final class AuthTokens extends Equatable {
   bool isRefreshTokenExpiredAt(DateTime now) =>
       !refreshTokenExpiresAt.isAfter(now);
 
+  /// Returns a copy with other tokens or expiries.
+  ///
+  /// Parameters:
+  /// * [accessToken] - Optional new access token; `null` keeps this one.
+  /// * [accessTokenExpiresAt] - Optional new access token expiry, in UTC;
+  ///   `null` keeps this one.
+  /// * [refreshToken] - Optional new refresh token; `null` keeps this one.
+  /// * [refreshTokenExpiresAt] - Optional new refresh token expiry, in UTC;
+  ///   `null` keeps this one.
+  AuthTokens copyWith({
+    String? accessToken,
+    DateTime? accessTokenExpiresAt,
+    String? refreshToken,
+    DateTime? refreshTokenExpiresAt,
+  }) => AuthTokens(
+    accessToken: accessToken ?? this.accessToken,
+    accessTokenExpiresAt: accessTokenExpiresAt ?? this.accessTokenExpiresAt,
+    refreshToken: refreshToken ?? this.refreshToken,
+    refreshTokenExpiresAt: refreshTokenExpiresAt ?? this.refreshTokenExpiresAt,
+  );
+
   @override
   List<Object?> get props => [
     accessToken,

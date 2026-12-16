@@ -1,8 +1,7 @@
 // Feature: Stored session model
 import 'package:auth_microapp/src/data/models/auth_stored_session_model.dart';
-import 'package:auth_microapp/src/domain/entities/auth_session.dart';
+import 'package:auth_microapp/src/domain/mappers/auth_stored_session_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foundations/foundations.dart';
 
 import '../../support/auth_test_sessions.dart';
 import '../../support/controlled_clock.dart';
@@ -11,46 +10,26 @@ void main() {
   final clock = ControlledClock();
 
   Map<String, Object?> validJson() =>
-      AuthStoredSessionModel.fromEntity(AuthTestSessions.ada(now: clock.now()))
+      AuthStoredSessionMapper.fromEntity(AuthTestSessions.ada(now: clock.now()))
           .toJson();
 
-  group('Given a session entity', () {
-    test('When it becomes a model, goes to JSON and back, and becomes an '
-        'entity again, Then the same session comes back with UTC expiries', () {
+  group('Given a stored-session model', () {
+    test('When it goes to JSON and back, '
+        'Then every field is kept, with UTC expiries and the version', () {
       // Given
-      final session = AuthTestSessions.ada(now: clock.now());
+      final json = validJson();
       // When
-      final json = AuthStoredSessionModel.fromEntity(session).toJson();
-      final restored = AuthStoredSessionModel.fromJson(json).toEntity();
+      final read = AuthStoredSessionModel.fromJson(json);
       // Then
-      expect(restored, session);
-      expect(restored.tokens.accessTokenExpiresAt.isUtc, isTrue);
-      expect(restored.tokens.refreshTokenExpiresAt.isUtc, isTrue);
-      expect(json['version'], 1);
-    });
-
-    test('When its identity has a phone number and custom properties, '
-        'Then neither is written', () {
-      // Given
-      final session = AuthSession(
-        tokens: AuthTestSessions.ada(now: clock.now()).tokens,
-        identity: const UserIdentity(
-          userId: 'u-1',
-          phoneNumber: '+1 555 0100',
-          customProperties: {'segment': 'gold'},
-        ),
-      );
-      // When
-      final json = AuthStoredSessionModel.fromEntity(session).toJson();
-      // Then
-      expect(json['user'], {'user_id': 'u-1'});
+      expect(read.toJson(), json);
+      expect(json['version'], AuthStoredSessionModel.version);
+      expect(read.accessTokenExpiresAt.isUtc, isTrue);
+      expect(read.refreshTokenExpiresAt.isUtc, isTrue);
     });
 
     test('When the model is printed, Then no token or user shows', () {
       // Given
-      final model = AuthStoredSessionModel.fromEntity(
-        AuthTestSessions.ada(now: clock.now()),
-      );
+      final model = AuthStoredSessionModel.fromJson(validJson());
       // When
       final text = model.toString();
       // Then

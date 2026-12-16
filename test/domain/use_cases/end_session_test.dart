@@ -3,12 +3,13 @@ import 'package:auth_microapp/src/data/local/auth_session_local_store.dart';
 import 'package:auth_microapp/src/data/repositories/auth_session_repository_impl.dart';
 import 'package:auth_microapp/src/domain/auth_session_keeper.dart';
 import 'package:auth_microapp/src/domain/entities/auth_session_end_reason.dart';
-import 'package:auth_microapp/src/domain/entities/auth_session_event.dart';
+import 'package:auth_microapp/src/domain/events/auth_session_event.dart';
 import 'package:auth_microapp/src/domain/use_cases/end_session.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/auth_test_sessions.dart';
+import '../../support/auth_test_state_adapters.dart';
 import '../../support/auth_test_store.dart';
 import '../../support/controlled_clock.dart';
 import '../../support/scripted_remote_data_source.dart';
@@ -23,9 +24,10 @@ void main() {
   setUp(() {
     clock = ControlledClock();
     store = AuthTestStore();
-    keeper = AuthSessionKeeper()..completeRestore(null);
+    keeper = AuthSessionKeeper(stateAdapter: AuthTestStateAdapters.riverpod)
+      ..completeRestore(null);
     timeline = [];
-    keeper.changes.listen((state) => timeline.add('publish $state'));
+    keeper.sessionState.listen((_, state) => timeline.add('publish $state'));
     keeper.events.listen((event) => timeline.add('event $event'));
     endSession = AuthEndSessionUseCase(
       keeper: keeper,

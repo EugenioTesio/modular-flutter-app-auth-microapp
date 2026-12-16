@@ -47,14 +47,11 @@ void main() {
         );
         expect(tokenModel.accessTokenLifetimeSeconds, 60);
         expect(tokenModel.refreshTokenLifetimeSeconds, 300);
-        expect(
-          tokenModel.user,
-          const AuthUserModel(
-            userId: 'u-1f6c0a2e',
-            displayName: 'Ada Demo',
-            email: 'ada@example.com',
-          ),
-        );
+        expect(tokenModel.user?.toJson(), {
+          'user_id': 'u-1f6c0a2e',
+          'display_name': 'Ada Demo',
+          'email': 'ada@example.com',
+        });
       },
     );
 

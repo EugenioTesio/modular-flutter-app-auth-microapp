@@ -26,5 +26,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
+  switchable_state_bloc: ^0.2.0 # the keeper and publisher tests also run on Cubit
   switchable_state_riverpod: ^0.2.0 # the state adapter Core starts with in tests
   yaml: ^3.1.4

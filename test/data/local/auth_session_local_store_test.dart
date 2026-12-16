@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:auth_microapp/src/data/local/auth_session_local_store.dart';
 import 'package:auth_microapp/src/data/models/auth_stored_session_model.dart';
+import 'package:auth_microapp/src/domain/mappers/auth_stored_session_mapper.dart';
 import 'package:auth_microapp/src/exceptions/auth_stored_session_exception.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foundations/foundations.dart';
@@ -20,8 +21,9 @@ void main() {
     localStore = AuthSessionLocalStore(store: store);
   });
 
-  AuthStoredSessionModel model() =>
-      AuthStoredSessionModel.fromEntity(AuthTestSessions.ada(now: clock.now()));
+  AuthStoredSessionModel model() => AuthStoredSessionMapper.fromEntity(
+    AuthTestSessions.ada(now: clock.now()),
+  );
 
   Err<AuthStoredSessionModel?, AuthStoredSessionException> errOf(
     AuthStoredSessionExceptionType type,
@@ -39,10 +41,11 @@ void main() {
         final read = await localStore.read();
         await localStore.delete();
         // Then
-        expect(
-          read,
-          Ok<AuthStoredSessionModel?, AuthStoredSessionException>(written),
-        );
+        final readModel = switch (read) {
+          Ok(:final value) => value,
+          Err() => null,
+        };
+        expect(readModel?.toJson(), written.toJson());
         expect(store.calls, [
           'write auth.session',
           'read auth.session',

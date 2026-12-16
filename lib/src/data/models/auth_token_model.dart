@@ -1,8 +1,6 @@
 /// @docImport '../data_sources/auth_remote_data_source.dart';
 library;
 
-import 'package:foundations/foundations.dart';
-
 import 'auth_user_model.dart';
 
 /// Model that a data source returns for a successful sign-in or renewal.
@@ -41,7 +39,7 @@ import 'auth_user_model.dart';
 /// final body = response.body! as Map<String, Object?>;
 /// return Ok(AuthTokenModel.fromJson(body));
 /// ```
-final class AuthTokenModel extends Equatable {
+final class AuthTokenModel {
   /// Creates a token model.
   ///
   /// Parameters:
@@ -128,15 +126,6 @@ final class AuthTokenModel extends Equatable {
     'refresh_expires_in': ?refreshTokenLifetimeSeconds,
     'user': ?user?.toJson(),
   };
-
-  @override
-  List<Object?> get props => [
-    accessToken,
-    accessTokenLifetimeSeconds,
-    refreshToken,
-    refreshTokenLifetimeSeconds,
-    user,
-  ];
 
   /// Returns a description that says only which values are present.
   @override

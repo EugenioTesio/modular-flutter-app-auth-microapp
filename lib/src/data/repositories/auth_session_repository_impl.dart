@@ -3,6 +3,8 @@ import 'package:foundations/foundations.dart';
 import '../../domain/entities/auth_credentials.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/entities/auth_tokens.dart';
+import '../../domain/mappers/auth_stored_session_mapper.dart';
+import '../../domain/mappers/auth_user_mapper.dart';
 import '../../domain/repositories/auth_session_repository.dart';
 import '../../exceptions/auth_exception.dart';
 import '../data_sources/auth_remote_data_source.dart';
@@ -14,7 +16,8 @@ import '../models/auth_token_model.dart';
 /// the secure store.
 ///
 /// It is where models become entities: it turns each [AuthTokenModel] and
-/// [AuthStoredSessionModel] into an [AuthSession], and back.
+/// [AuthStoredSessionModel] into an [AuthSession], and back, through
+/// [AuthUserMapper] and [AuthStoredSessionMapper].
 ///
 /// Rules:
 /// * A data source that throws, or answers with an invalid token model, gives
@@ -57,7 +60,7 @@ final class AuthSessionRepositoryImpl implements AuthSessionRepository {
       case Ok(value: null):
         return null;
       case Ok(value: final AuthStoredSessionModel model):
-        final session = model.toEntity();
+        final session = AuthStoredSessionMapper.toEntity(model);
         if (session.tokens.isRefreshTokenExpiredAt(_now().toUtc())) {
           await _discard('expired');
           return null;
@@ -107,7 +110,7 @@ final class AuthSessionRepositoryImpl implements AuthSessionRepository {
                 Duration(seconds: refreshLifetime),
               ),
             ),
-            identity: user.toEntity(),
+            identity: AuthUserMapper.toEntity(user),
           ),
         );
     }
@@ -150,7 +153,7 @@ final class AuthSessionRepositoryImpl implements AuthSessionRepository {
                   ? current.tokens.refreshTokenExpiresAt
                   : now.add(Duration(seconds: refreshLifetime!)),
             ),
-            identity: user?.toEntity(),
+            identity: user == null ? null : AuthUserMapper.toEntity(user),
           ),
         );
     }
@@ -159,7 +162,7 @@ final class AuthSessionRepositoryImpl implements AuthSessionRepository {
   @override
   Future<void> save(AuthSession session) async {
     final result = await _localStore.write(
-      AuthStoredSessionModel.fromEntity(session),
+      AuthStoredSessionMapper.fromEntity(session),
     );
     if (result case Err(:final exception)) {
       _logger.warning(

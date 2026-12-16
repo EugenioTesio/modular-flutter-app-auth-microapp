@@ -11,7 +11,8 @@ import '../../domain/auth_session_keeper.dart';
 ///
 /// Rules:
 /// * On each listen, it waits for the keeper's current restore, then adds the
-///   current state, then one state per change.
+///   state held in the keeper's session state store, then one state per change
+///   of that store.
 /// * A listener that comes after the previous one cancelled, as Core's retry
 ///   does, first gets the current state.
 /// * It never adds an error and never closes.
@@ -26,17 +27,20 @@ final class AuthSessionPublisher {
 
   /// Stream of session states, the same object for the publisher's life.
   late final Stream<SessionState> stream = Stream.multi((controller) {
-    StreamSubscription<SessionState>? subscription;
+    void Function()? stopListening;
     var cancelled = false;
     controller.onCancel = () {
       cancelled = true;
-      return subscription?.cancel();
+      stopListening?.call();
     };
     unawaited(
       _keeper.restored.then((_) {
         if (cancelled) return;
-        controller.add(_keeper.currentState);
-        subscription = _keeper.changes.listen(controller.add);
+        final sessionState = _keeper.sessionState;
+        controller.add(sessionState.value);
+        stopListening = sessionState.listen(
+          (_, current) => controller.add(current),
+        );
       }),
     );
   });

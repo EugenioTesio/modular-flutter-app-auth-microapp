@@ -1,7 +1,6 @@
 // Feature: User model
 import 'package:auth_microapp/auth_microapp.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foundations/foundations.dart';
 
 void main() {
   const user = AuthUserModel(
@@ -11,7 +10,7 @@ void main() {
   );
 
   group('Given a user model', () {
-    test('When it goes to JSON and back, Then the same model comes back', () {
+    test('When it goes to JSON and back, Then every field is kept', () {
       // Given
       // When
       final json = user.toJson();
@@ -22,7 +21,9 @@ void main() {
         'display_name': 'Ada Demo',
         'email': 'ada@example.com',
       });
-      expect(read, user);
+      expect(read.userId, user.userId);
+      expect(read.displayName, user.displayName);
+      expect(read.email, user.email);
     });
 
     test('When it has only an id, Then its JSON leaves the rest out', () {
@@ -30,34 +31,11 @@ void main() {
       const bare = AuthUserModel(userId: 'u-1');
       // When
       final json = bare.toJson();
+      final read = AuthUserModel.fromJson(json);
       // Then
       expect(json, {'user_id': 'u-1'});
-      expect(AuthUserModel.fromJson(json), bare);
-    });
-
-    test('When it becomes an entity and back, '
-        'Then the identity matches, without a phone or custom properties', () {
-      // Given
-      const identity = UserIdentity(
-        userId: 'u-1',
-        displayName: 'Ada',
-        email: 'ada@example.com',
-        phoneNumber: '+1 555 0100',
-        customProperties: {'segment': 'gold'},
-      );
-      // When
-      final model = AuthUserModel.fromEntity(identity);
-      final entity = model.toEntity();
-      // Then
-      expect(
-        entity,
-        const UserIdentity(
-          userId: 'u-1',
-          displayName: 'Ada',
-          email: 'ada@example.com',
-        ),
-      );
-      expect(model.toJson().keys, ['user_id', 'display_name', 'email']);
+      expect(read.displayName, isNull);
+      expect(read.email, isNull);
     });
 
     test('When it is printed, Then no id, name, or email shows', () {
