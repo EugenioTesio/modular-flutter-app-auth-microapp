@@ -16,6 +16,8 @@ Every exported declaration has a proper dartdoc comment, updated in the same cha
 
 - Runtime dependencies are only `flutter` and `foundations` (`test/architecture/dependency_rules_test.dart`). Core is a development dependency: tests that need a host start the real Core, and no file under `lib/` imports it.
 - Clean architecture in three layers under `lib/src/`: `domain/` imports only itself, `exceptions/`, and Foundations; `presentation/` never imports `data/` (`test/architecture/layer_rules_test.dart`). `lib/src/auth_micro_app.dart` is the composition root.
+- Data layer names: the backend contract is `AuthRemoteDataSource` (demo: `AuthDemoRemoteDataSource`), and every data-layer model ends in `Model` and lives in `lib/src/data/models/` (`AuthTokenModel`, `AuthUserModel`, `AuthStoredSessionModel`).
+- Entities are the bridge between models and the presentation layer. Models have `fromJson` and `toJson` (and `toEntity`/`fromEntity` where they map to one entity); the repository converts them, so no model reaches `domain/` or `presentation/`. Entities, events, models, and exceptions extend `Equatable`, which Foundations re-exports (never add `equatable` to `pubspec.yaml`), and every type that holds a token, a password, or personal data overrides `toString`.
 - Privacy: no password, token, or username in a log, analytics event, crash report, session state, message, or `toString` (`test/privacy/`).
 - Error types are named `…Exception` and live in `lib/src/exceptions/`, one file each. Use "type", not "kind", and "exception", never "failure". Scope names to their feature (`Auth…`). Group helpers as static methods, and prefer SDK helpers.
 - Time comes from an injected `DateTime Function() now`.

@@ -68,11 +68,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.1.0"
-      resolved-ref: fbb230a16a79715de50b9fc803d11d873415b6c3
+      ref: "v0.2.0"
+      resolved-ref: "3ae0a61d26c573f51b0766dd6bf8fd203abda1f3"
       url: "https://github.com/EugenioTesio/modular-flutter-app-core.git"
     source: git
-    version: "0.1.0"
+    version: "0.2.0"
   crypto:
     dependency: transitive
     description:
@@ -122,6 +122,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.2"
+  equatable:
+    dependency: transitive
+    description:
+      name: equatable
+      sha256: ea36e500cbf0ec18361deabca755434f73e42fe53c5130021c7e2d6b5ebe1702
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.0"
   fake_async:
     dependency: transitive
     description:
@@ -250,11 +258,11 @@ packages:
     dependency: transitive
     description:
       path: "."
-      ref: "v0.5.0"
-      resolved-ref: "84274dd654c2e46258680e0636dbd20641b61c4d"
+      ref: "v0.6.0"
+      resolved-ref: cc80b41ea9d1e658dda89989c0282d1b6cbb88c9
       url: "https://github.com/EugenioTesio/modular-flutter-app-foundations.git"
     source: git
-    version: "0.5.0"
+    version: "0.6.0"
   geoclue:
     dependency: transitive
     description:
