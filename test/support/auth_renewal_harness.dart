@@ -15,6 +15,7 @@ import 'auth_test_sessions.dart';
 import 'auth_test_state_adapters.dart';
 import 'auth_test_store.dart';
 import 'controlled_clock.dart';
+import 'data_source_variants.dart';
 import 'recording_api_call_handler.dart';
 import 'scripted_remote_data_source.dart';
 
@@ -24,7 +25,10 @@ import 'scripted_remote_data_source.dart';
 final class AuthRenewalHarness {
   /// Creates the parts, with the telemetry started and every log, analytics
   /// event, session state, and session event collected.
-  AuthRenewalHarness() {
+  ///
+  /// Parameters:
+  /// * [variant] - The data source that answers.
+  AuthRenewalHarness(this.variant) {
     final repository = AuthSessionRepositoryImpl(
       dataSource: source,
       localStore: AuthSessionLocalStore(store: store),
@@ -61,14 +65,17 @@ final class AuthRenewalHarness {
     )..start();
   }
 
+  /// Data source variant the parts run over.
+  final AuthDataSourceVariant variant;
+
   /// Clock every part reads.
   final ControlledClock clock = ControlledClock();
 
   /// Secure store the session is kept in.
   final AuthTestStore store = AuthTestStore();
 
-  /// Scripted backend.
-  final ScriptedRemoteDataSource source = ScriptedRemoteDataSource();
+  /// Backend the parts call, which records the calls.
+  late final ScriptedRemoteDataSource source = variant.create(now: clock.now);
 
   /// Keeper of the session.
   final AuthSessionKeeper keeper = AuthSessionKeeper(

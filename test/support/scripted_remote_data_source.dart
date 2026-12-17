@@ -10,12 +10,19 @@ import 'package:foundations/foundations.dart';
 /// presentation suites pass with it as well as with the demo.
 ///
 /// Each method takes the next scripted answer for it, in order. When none is
-/// left, it answers with its default: [defaultSignInTokenModel], [defaultRenewTokenModel],
+/// left, the `backend` it was given answers, such as the demo. With no
+/// backend, it answers [defaultSignInTokenModel], [defaultRenewTokenModel],
 /// or success for a revocation. An answer can be a value, a [Completer] the
 /// test releases later, a throw, or, for a revocation, never.
 final class ScriptedRemoteDataSource implements AuthRemoteDataSource {
   /// Creates a data source with no scripted answers.
-  ScriptedRemoteDataSource();
+  ///
+  /// Parameters:
+  /// * `backend` - Optional data source that answers every call with no
+  ///   scripted answer; defaults to the fixed answers.
+  ScriptedRemoteDataSource({this._backend});
+
+  final AuthRemoteDataSource? _backend;
 
   /// User of the default sign-in token model.
   static const AuthUserModel defaultUser = AuthUserModel(
@@ -61,41 +68,70 @@ final class ScriptedRemoteDataSource implements AuthRemoteDataSource {
   /// answer, so a test can see what had already happened by then.
   void Function()? onRevoke;
 
-  final List<Future<Result<AuthTokenModel, AuthException>> Function()>
+  /// Token models the sign-ins and renewals answered with, in order.
+  final List<AuthTokenModel> tokenAnswers = [];
+
+  /// Scripted answers; each gets the answer the backend would give.
+  final List<
+    Future<Result<AuthTokenModel, AuthException>> Function(
+      Future<Result<AuthTokenModel, AuthException>> Function() backend,
+    )
+  >
   _signInScript = [];
-  final List<Future<Result<AuthTokenModel, AuthException>> Function()>
+  final List<
+    Future<Result<AuthTokenModel, AuthException>> Function(
+      Future<Result<AuthTokenModel, AuthException>> Function() backend,
+    )
+  >
   _renewScript = [];
   final List<Future<Result<void, AuthException>> Function()> _revokeScript = [];
 
   /// Scripts the next sign-in to answer with [result].
   void answerSignIn(Result<AuthTokenModel, AuthException> result) =>
-      _signInScript.add(() async => result);
+      _signInScript.add((_) async => result);
 
   /// Scripts the next sign-in to wait for the returned completer.
   Completer<Result<AuthTokenModel, AuthException>> answerSignInLater() {
     final completer = Completer<Result<AuthTokenModel, AuthException>>();
-    _signInScript.add(() => completer.future);
+    _signInScript.add((_) => completer.future);
     return completer;
+  }
+
+  /// Scripts the next sign-in to give the backend's answer, held until the
+  /// returned completer completes. The backend has answered by then.
+  Completer<void> holdSignIn() {
+    final hold = Completer<void>();
+    _signInScript.add((backend) => _held(backend(), hold));
+    return hold;
   }
 
   /// Scripts the next sign-in to throw [error].
   void throwOnSignIn(Object error) =>
-      _signInScript.add(() => Future.error(error));
+      _signInScript.add((_) => Future.error(error));
 
   /// Scripts the next renewal to answer with [result].
   void answerRenew(Result<AuthTokenModel, AuthException> result) =>
-      _renewScript.add(() async => result);
+      _renewScript.add((_) async => result);
 
   /// Scripts the next renewal to wait for the returned completer.
   Completer<Result<AuthTokenModel, AuthException>> answerRenewLater() {
     final completer = Completer<Result<AuthTokenModel, AuthException>>();
-    _renewScript.add(() => completer.future);
+    _renewScript.add((_) => completer.future);
     return completer;
+  }
+
+  /// Scripts the next renewal to give the backend's answer, held until the
+  /// returned completer completes. The backend has answered by then, so a
+  /// session that ends meanwhile gets a late renewal.
+  Completer<void> holdRenew() {
+    final hold = Completer<void>();
+    _renewScript.add((backend) => _held(backend(), hold));
+    return hold;
   }
 
   /// Scripts the next renewal to throw [error].
   void throwOnRenew(Object error) =>
-      _renewScript.add(() => Future.error(error));
+      _renewScript.add((_) => Future.error(error));
 
   /// Scripts the next revocation to answer with [result].
   void answerRevoke(Result<void, AuthException> result) =>
@@ -115,10 +151,12 @@ final class ScriptedRemoteDataSource implements AuthRemoteDataSource {
     required String password,
   }) {
     signInCalls.add(AuthCredentials(username: username, password: password));
-    if (_signInScript.isEmpty) {
-      return Future.value(const Ok(defaultSignInTokenModel));
-    }
-    return _signInScript.removeAt(0)();
+    Future<Result<AuthTokenModel, AuthException>> backend() =>
+        _backend?.signIn(username: username, password: password) ??
+        Future.value(const Ok(defaultSignInTokenModel));
+    return _recorded(
+      _signInScript.isNotEmpty ? _signInScript.removeAt(0)(backend) : backend(),
+    );
   }
 
   @override
@@ -126,10 +164,12 @@ final class ScriptedRemoteDataSource implements AuthRemoteDataSource {
     required String refreshToken,
   }) {
     renewCalls.add(refreshToken);
-    if (_renewScript.isEmpty) {
-      return Future.value(const Ok(defaultRenewTokenModel));
-    }
-    return _renewScript.removeAt(0)();
+    Future<Result<AuthTokenModel, AuthException>> backend() =>
+        _backend?.renew(refreshToken: refreshToken) ??
+        Future.value(const Ok(defaultRenewTokenModel));
+    return _recorded(
+      _renewScript.isNotEmpty ? _renewScript.removeAt(0)(backend) : backend(),
+    );
   }
 
   @override
@@ -139,9 +179,28 @@ final class ScriptedRemoteDataSource implements AuthRemoteDataSource {
   }) {
     revokeCalls.add((accessToken: accessToken, refreshToken: refreshToken));
     onRevoke?.call();
-    if (_revokeScript.isEmpty) {
-      return Future.value(const Ok(null));
-    }
-    return _revokeScript.removeAt(0)();
+    if (_revokeScript.isNotEmpty) return _revokeScript.removeAt(0)();
+    return _backend?.revoke(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+        ) ??
+        Future.value(const Ok(null));
+  }
+
+  Future<Result<AuthTokenModel, AuthException>> _recorded(
+    Future<Result<AuthTokenModel, AuthException>> pending,
+  ) async {
+    final answer = await pending;
+    if (answer case Ok(value: final tokenModel)) tokenAnswers.add(tokenModel);
+    return answer;
+  }
+
+  static Future<Result<AuthTokenModel, AuthException>> _held(
+    Future<Result<AuthTokenModel, AuthException>> pending,
+    Completer<void> hold,
+  ) async {
+    final answer = await pending;
+    await hold.future;
+    return answer;
   }
 }

@@ -3,88 +3,23 @@ import 'package:auth_microapp/auth_microapp.dart';
 import 'package:auth_microapp/src/data/local/auth_session_local_store.dart';
 import 'package:auth_microapp/src/data/repositories/auth_session_repository_impl.dart';
 import 'package:auth_microapp/src/domain/auth_session_keeper.dart';
-import 'package:auth_microapp/src/domain/entities/auth_credentials.dart';
 import 'package:auth_microapp/src/domain/events/auth_session_event.dart';
 import 'package:auth_microapp/src/domain/use_cases/sign_in.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/auth_test_sessions.dart';
 import '../../support/auth_test_state_adapters.dart';
 import '../../support/auth_test_store.dart';
 import '../../support/controlled_clock.dart';
+import '../../support/data_source_variants.dart';
 import '../../support/scripted_remote_data_source.dart';
 
-/// A data source the suite runs against, with a valid sign-in, the identity
-/// it gives, and a way to reproduce each outcome.
-final class _Variant {
-  const _Variant({
-    required this.name,
-    required this.create,
-    required this.valid,
-    required this.identity,
-    required this.reproduce,
-    required this.outcomes,
-  });
-
-  final String name;
-  final AuthRemoteDataSource Function(ControlledClock clock) create;
-  final AuthCredentials valid;
-  final UserIdentity identity;
-
-  /// Returns credentials that make the data source answer a type.
-  final AuthCredentials Function(
-    AuthRemoteDataSource source,
-    AuthExceptionType type,
-  )
-  reproduce;
-  final List<AuthExceptionType> outcomes;
-}
-
-final List<_Variant> _variants = [
-  _Variant(
-    name: 'the demo data source',
-    create: (clock) =>
-        AuthDemoRemoteDataSource(delay: Duration.zero, now: clock.now),
-    valid: const AuthCredentials(username: 'ada', password: 'demo-pass-1'),
-    identity: AuthTestSessions.adaIdentity,
-    reproduce: (source, type) => AuthCredentials(
-      username: switch (type) {
-        AuthExceptionType.invalidCredentials => 'ada',
-        AuthExceptionType.accountLocked => 'demo.locked',
-        AuthExceptionType.unreachable => 'demo.offline',
-        _ => 'demo.error',
-      },
-      password: 'wrong-pass',
-    ),
-    outcomes: const [
-      AuthExceptionType.invalidCredentials,
-      AuthExceptionType.accountLocked,
-      AuthExceptionType.unreachable,
-      AuthExceptionType.backendError,
-    ],
-  ),
-  _Variant(
-    name: 'a scripted data source',
-    create: (_) => ScriptedRemoteDataSource(),
-    valid: const AuthCredentials(username: 'tester', password: 'secret'),
-    identity: ScriptedRemoteDataSource.defaultIdentity,
-    reproduce: (source, type) {
-      (source as ScriptedRemoteDataSource).answerSignIn(
-        Err(AuthException(type: type)),
-      );
-      return const AuthCredentials(username: 'tester', password: 'secret');
-    },
-    outcomes: AuthExceptionType.values,
-  ),
-];
-
 void main() {
-  for (final variant in _variants) {
-    group('Given ${variant.name}', () {
+  AuthDataSourceVariants.forEach((variant) {
+    group('Given the sign-in use case', () {
       late ControlledClock clock;
       late AuthTestStore store;
-      late AuthRemoteDataSource source;
+      late ScriptedRemoteDataSource source;
       late AuthSessionKeeper keeper;
       late List<CoreLogEntry> entries;
       late List<CoreCrashReport> reports;
@@ -94,7 +29,7 @@ void main() {
       setUp(() {
         clock = ControlledClock();
         store = AuthTestStore();
-        source = variant.create(clock);
+        source = variant.create(now: clock.now);
         keeper = AuthSessionKeeper(stateAdapter: AuthTestStateAdapters.riverpod)
           ..completeRestore(null);
         entries = [];
@@ -126,7 +61,7 @@ void main() {
           ),
         );
         // When
-        final result = await signIn(variant.valid);
+        final result = await signIn(variant.validCredentials);
         await pumpEventQueue();
         // Then
         expect(result, isA<Ok<void, AuthException>>());
@@ -135,12 +70,12 @@ void main() {
         expect(events, [const AuthSignedInEvent()]);
       });
 
-      for (final type in variant.outcomes) {
+      for (final type in AuthExceptionType.values) {
         test('When the backend answers ${type.name}, '
             'Then the use case returns it, reports it, and the user stays '
             'signed out with nothing stored', () async {
           // Given
-          final credentials = variant.reproduce(source, type);
+          final credentials = variant.credentialsAnswering(source, type);
           // When
           final result = await signIn(credentials);
           await pumpEventQueue();
@@ -165,7 +100,7 @@ void main() {
         // Given
         store.failWritesWith = StorageExceptionType.unavailable;
         // When
-        final result = await signIn(variant.valid);
+        final result = await signIn(variant.validCredentials);
         await pumpEventQueue();
         // Then
         expect(result, isA<Ok<void, AuthException>>());
@@ -174,5 +109,5 @@ void main() {
         expect(reports.single.reason, 'auth session not stored');
       });
     });
-  }
+  });
 }

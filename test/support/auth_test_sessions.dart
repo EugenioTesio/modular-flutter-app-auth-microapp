@@ -14,6 +14,14 @@ abstract final class AuthTestSessions {
   static String stored(AuthSession session) =>
       jsonEncode(AuthStoredSessionMapper.fromEntity(session).toJson());
 
+  /// Access token of [ada].
+  static const String adaAccessToken = 'test-at-ada';
+
+  /// Refresh token of [ada], in the demo data source's format and valid
+  /// there until 2100, so the demo renews it too.
+  static const String adaRefreshToken =
+      'demo-rt-test-refresh-token-ada-1gcmxpmo0';
+
   /// Identity of [ada].
   static const UserIdentity adaIdentity = UserIdentity(
     userId: 'u-1f6c0a2e',
@@ -40,9 +48,9 @@ abstract final class AuthTestSessions {
     Duration refreshTokenLifetime = const Duration(days: 30),
   }) => AuthSession(
     tokens: AuthTokens(
-      accessToken: 'test-at-ada',
+      accessToken: adaAccessToken,
       accessTokenExpiresAt: now.toUtc().add(accessTokenLifetime),
-      refreshToken: 'test-rt-ada',
+      refreshToken: adaRefreshToken,
       refreshTokenExpiresAt: now.toUtc().add(refreshTokenLifetime),
     ),
     identity: adaIdentity,

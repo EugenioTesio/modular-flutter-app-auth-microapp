@@ -24,5 +24,6 @@ Every exported declaration has a proper dartdoc comment, updated in the same cha
 - Time comes from an injected `DateTime Function() now`.
 - UI uses Design System components and widget classes, never methods that return widgets.
 - Tests are written in Gherkin notation (`// Feature:`, `group('Given …')`, `test('When …, Then …')`). Tests that need a host start the real Core through `test/support/auth_test_host.dart`, with in-memory stores registered through `CoreConfiguration.overrides`.
+- A suite under `test/domain/` or `test/presentation/` that reaches a data source runs once per data source, through `AuthDataSourceVariants.forEach` (`test/support/data_source_variants.dart`). Read tokens from `source.tokenAnswers` instead of hard-coding them, and use `holdSignIn` or `holdRenew` to delay an answer.
 
 The container repository's `CLAUDE.md` and `specs/004-auth-microapp/` hold the full conventions and the spec.
