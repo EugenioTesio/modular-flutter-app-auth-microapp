@@ -1,26 +1,47 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 
 /// Screen "Signed in", which shows who is signed in, follows the session's
-/// changes, and sends a test call through Core's API client.
+/// changes, sends a test call through Core's API client, and signs out.
+///
+/// It signs out as any micro app does, by requesting the auth micro app's
+/// endpoint. Core's guard then opens the sign-in screen.
 final class SampleScreen extends StatelessWidget {
   /// Creates the screen.
   ///
   /// Parameters:
   /// * [session] - The sample micro app's session context.
   /// * [apiClient] - The sample micro app's API client.
+  /// * [communication] - The sample micro app's inter-module communication.
   const SampleScreen({
     required this.session,
     required this.apiClient,
+    required this.communication,
     super.key,
   });
+
+  /// Label of the sign-out action.
+  static const String signOutLabel = 'Sign out';
+
+  /// Endpoint the sign-out action requests.
+  static const InterModuleEndpoint signOutEndpoint = InterModuleEndpoint(
+    url: '/auth/v1/sign-out',
+  );
 
   /// Session context the screen reads and follows.
   final SessionContext session;
 
   /// API client the test call goes through.
   final ApiClient apiClient;
+
+  /// Inter-module communication the sign-out request goes through.
+  final InterModuleCommunication communication;
+
+  void _signOut() =>
+      unawaited(communication.request(endpoint: signOutEndpoint));
 
   @override
   Widget build(BuildContext context) => DsPageScaffold(
@@ -36,6 +57,12 @@ final class SampleScreen extends StatelessWidget {
         ),
         const DsGap(DsSpacingStep.lg),
         SampleTestCallView(apiClient: apiClient),
+        const DsGap(DsSpacingStep.sm),
+        DsButton(
+          label: signOutLabel,
+          variant: DsButtonVariant.tertiary,
+          onPressed: _signOut,
+        ),
       ],
     ),
   );

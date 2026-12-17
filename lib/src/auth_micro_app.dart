@@ -16,11 +16,13 @@ import 'domain/use_cases/end_session.dart';
 import 'domain/use_cases/renew_tokens.dart';
 import 'domain/use_cases/restore_session.dart';
 import 'domain/use_cases/sign_in.dart';
+import 'domain/use_cases/sign_out.dart';
 import 'exceptions/auth_demo_data_source_in_production_exception.dart';
 import 'exceptions/auth_exception.dart';
 import 'l10n/auth_localizations.dart';
 import 'presentation/analytics/auth_session_telemetry.dart';
 import 'presentation/api/auth_api_call_interceptor.dart';
+import 'presentation/inter_module/auth_sign_out_endpoint_provider.dart';
 import 'presentation/session/auth_session_publisher.dart';
 import 'presentation/sign_in/auth_sign_in_form_state.dart';
 import 'presentation/sign_in/auth_sign_in_screen.dart';
@@ -54,6 +56,9 @@ import 'presentation/sign_in/auth_sign_in_screen.dart';
 /// * [initialize] reads only the secure store, never the network. In the
 ///   production environment it refuses the demo data source with an
 ///   [AuthDemoDataSourceInProductionException].
+/// * Any micro app signs the user out by requesting the data endpoint
+///   `/auth/v1/sign-out`, with no parameters. It answers once the session has
+///   ended on the device; the tokens are revoked afterwards, without waiting.
 /// * Each start of Core makes a new `Injector.I`, so a test registers its
 ///   data source again before every start, restart, and retry.
 /// * [dispose] keeps [sessionChanges] open, and [initialize] may run again
@@ -109,6 +114,9 @@ final class AuthMicroApp implements MicroApp {
   AuthCheckExpiryUseCase? _checkExpiryUseCase;
   AuthEndSessionUseCase? _endSessionUseCase;
   AuthRenewTokensUseCase? _renewTokensUseCase;
+  AuthSignOutUseCase? _signOutUseCase;
+  late final AuthSignOutEndpointProvider _signOutEndpoint =
+      AuthSignOutEndpointProvider(_signOut);
 
   /// Interceptor that a host lists last among its API interceptors, so every
   /// call of every other micro app carries the signed-in user's access token.
@@ -211,6 +219,10 @@ final class AuthMicroApp implements MicroApp {
       repository: repository,
       endSession: endSession,
     );
+    _signOutUseCase = AuthSignOutUseCase(
+      repository: repository,
+      endSession: endSession,
+    );
     _checkExpiryUseCase = AuthCheckExpiryUseCase(
       keeper: _keeper,
       endSession: endSession,
@@ -247,6 +259,16 @@ final class AuthMicroApp implements MicroApp {
     final endSession = _endSessionUseCase;
     if (endSession == null) return;
     await endSession(reason);
+  }
+
+  /// Waits for the restore, then signs out through the use case that
+  /// [initialize] built; does nothing when the auth micro app was disposed
+  /// meanwhile.
+  Future<void> _signOut() async {
+    await _keeper.restored;
+    final signOut = _signOutUseCase;
+    if (signOut == null) return;
+    await signOut();
   }
 
   /// Checks whether the session's refresh token has expired, and ends the
@@ -296,7 +318,7 @@ final class AuthMicroApp implements MicroApp {
   ];
 
   @override
-  List<DataEndpointProvider> get dataEndpoints => const [];
+  List<DataEndpointProvider> get dataEndpoints => [_signOutEndpoint];
 
   @override
   List<WidgetEndpointProvider> get widgetEndpoints => const [];
@@ -313,6 +335,7 @@ final class AuthMicroApp implements MicroApp {
     _checkExpiryUseCase = null;
     _endSessionUseCase = null;
     _renewTokensUseCase = null;
+    _signOutUseCase = null;
     await telemetry?.stop();
     _keeper.resetRestore();
   }

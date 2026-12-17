@@ -5,6 +5,8 @@ import 'package:auth_microapp/src/domain/entities/auth_session.dart';
 import 'package:auth_microapp/src/domain/events/auth_session_event.dart';
 import 'package:auth_microapp/src/domain/use_cases/end_session.dart';
 import 'package:auth_microapp/src/domain/use_cases/renew_tokens.dart';
+import 'package:auth_microapp/src/domain/use_cases/sign_in.dart';
+import 'package:auth_microapp/src/domain/use_cases/sign_out.dart';
 import 'package:auth_microapp/src/presentation/analytics/auth_session_telemetry.dart';
 import 'package:auth_microapp/src/presentation/api/auth_api_call_interceptor.dart';
 import 'package:core/core.dart';
@@ -16,7 +18,7 @@ import 'controlled_clock.dart';
 import 'recording_api_call_handler.dart';
 import 'scripted_remote_data_source.dart';
 
-/// The renewal and interceptor parts of the auth micro app, wired as its
+/// The renewal, sign-in, sign-out, and interceptor parts of the auth micro app, wired as its
 /// composition root wires them, over a scripted data source, an in-memory
 /// store, and a controlled clock.
 final class AuthRenewalHarness {
@@ -33,6 +35,11 @@ final class AuthRenewalHarness {
     endSession = AuthEndSessionUseCase(keeper: keeper, repository: repository);
     renewTokens = AuthRenewTokensUseCase(
       keeper: keeper,
+      repository: repository,
+      endSession: endSession,
+    );
+    signIn = AuthSignInUseCase(keeper: keeper, repository: repository);
+    signOut = AuthSignOutUseCase(
       repository: repository,
       endSession: endSession,
     );
@@ -91,6 +98,12 @@ final class AuthRenewalHarness {
 
   /// Renewal use case.
   late final AuthRenewTokensUseCase renewTokens;
+
+  /// Sign-in use case.
+  late final AuthSignInUseCase signIn;
+
+  /// Sign-out use case.
+  late final AuthSignOutUseCase signOut;
 
   /// Interceptor under test.
   late final AuthApiCallInterceptor interceptor;

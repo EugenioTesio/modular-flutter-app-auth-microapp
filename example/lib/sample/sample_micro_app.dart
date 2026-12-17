@@ -34,6 +34,7 @@ final class SampleMicroApp implements MicroApp {
       builder: (context, parameters, body) => SampleScreen(
         session: _context!.session,
         apiClient: _context!.apiClient,
+        communication: _context!.communication,
       ),
     ),
   ];

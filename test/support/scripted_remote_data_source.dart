@@ -57,6 +57,10 @@ final class ScriptedRemoteDataSource implements AuthRemoteDataSource {
   /// Access and refresh tokens that revocations received, in order.
   final List<({String accessToken, String refreshToken})> revokeCalls = [];
 
+  /// Optional callback that runs when a revocation arrives, before its
+  /// answer, so a test can see what had already happened by then.
+  void Function()? onRevoke;
+
   final List<Future<Result<AuthTokenModel, AuthException>> Function()>
   _signInScript = [];
   final List<Future<Result<AuthTokenModel, AuthException>> Function()>
@@ -134,6 +138,7 @@ final class ScriptedRemoteDataSource implements AuthRemoteDataSource {
     required String refreshToken,
   }) {
     revokeCalls.add((accessToken: accessToken, refreshToken: refreshToken));
+    onRevoke?.call();
     if (_revokeScript.isEmpty) {
       return Future.value(const Ok(null));
     }
