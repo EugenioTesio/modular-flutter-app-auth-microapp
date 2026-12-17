@@ -1,0 +1,192 @@
+/// @docImport 'exceptions/auth_demo_data_source_in_production_exception.dart';
+library;
+
+import 'package:flutter/widgets.dart';
+import 'package:foundations/foundations.dart';
+
+import 'data/data_sources/auth_demo_remote_data_source.dart';
+import 'data/data_sources/auth_remote_data_source.dart';
+import 'data/local/auth_session_local_store.dart';
+import 'data/repositories/auth_session_repository_impl.dart';
+import 'domain/auth_session_keeper.dart';
+import 'domain/use_cases/restore_session.dart';
+import 'exceptions/auth_demo_data_source_in_production_exception.dart';
+import 'l10n/auth_localizations.dart';
+import 'presentation/analytics/auth_session_telemetry.dart';
+import 'presentation/session/auth_session_publisher.dart';
+import 'presentation/sign_in/auth_sign_in_screen.dart';
+
+/// Micro app that signs the user in and out, keeps the tokens, and
+/// publishes the session to the host.
+///
+/// Use this in a host's Core configuration: create it once, before Core
+/// starts, and pass its [sessionChanges] and [signInPath] to Core.
+///
+/// This is **not** something other micro apps import: they read the session
+/// through their context's `session`, and never see a token.
+///
+/// Built-in: `core_kit`'s `.withAuth()` creates and wires it. A host that
+/// wires it by hand lists it first among the micro apps, so it restores the
+/// session before the others start. The auth micro app owns its backend: the
+/// host never passes a data source.
+///
+/// Rules:
+/// * [sessionChanges] and [signInPath] are ready from construction, and
+///   [sessionChanges] is one stream for the object's whole life. Its first
+///   event is the session restored in [initialize], signed out included. It
+///   never adds an error and never closes.
+/// * [initialize] registers the auth micro app's [AuthRemoteDataSource] in
+///   `Injector.I` under [microAppId]. For now that is always an
+///   [AuthDemoRemoteDataSource] whose access tokens last 60 seconds and
+///   refresh tokens 5 minutes, so a renewal shows within a minute. When a
+///   test registered one under [microAppId] before [initialize] runs,
+///   registering does nothing and returns the test's, which the auth micro
+///   app uses instead of the demo.
+/// * [initialize] reads only the secure store, never the network. In the
+///   production environment it refuses the demo data source with an
+///   [AuthDemoDataSourceInProductionException].
+/// * Each start of Core makes a new `Injector.I`, so a test registers its
+///   data source again before every start, restart, and retry.
+/// * [dispose] keeps [sessionChanges] open, and [initialize] may run again
+///   after it, as Core's startup retry does.
+/// * No password, token, or username reaches a log, an analytics event, a
+///   crash report, or a session state.
+///
+/// Usage from a host:
+/// ```dart
+/// const stateAdapter = RiverpodStateAdapter();
+/// final auth = AuthMicroApp(stateAdapter: stateAdapter);
+///
+/// await CoreBootstrap.run(
+///   runApp,
+///   configuration: CoreConfiguration(
+///     // …
+///     microApps: [auth, ...otherMicroApps],
+///     sessionChanges: auth.sessionChanges,
+///     signInPath: auth.signInPath,
+///     stateAdapter: stateAdapter,
+///   ),
+/// );
+/// ```
+final class AuthMicroApp implements MicroApp {
+  /// Creates the auth micro app.
+  ///
+  /// Parameters:
+  /// * [stateAdapter] - The host's state adapter, the one it gives Core. The
+  ///   auth micro app makes its session state store with it, and keeps the
+  ///   tokens out of every store.
+  /// * `now` - Optional source of the current time; defaults to
+  ///   [DateTime.now]. Tests pass a controlled one, which the demo data
+  ///   source also uses.
+  AuthMicroApp({required StateAdapter stateAdapter, this._now = DateTime.now})
+    : _keeper = AuthSessionKeeper(stateAdapter: stateAdapter);
+
+  /// Identifier of the auth micro app: `auth`.
+  static const String microAppId = 'auth';
+
+  /// Path of the sign-in route: `/auth/sign-in`.
+  static const String signInRoutePath = '/auth/sign-in';
+
+  static const Duration _demoAccessTokenLifetime = Duration(seconds: 60);
+  static const Duration _demoRefreshTokenLifetime = Duration(minutes: 5);
+
+  final DateTime Function() _now;
+  final AuthSessionKeeper _keeper;
+  late final AuthSessionPublisher _publisher = AuthSessionPublisher(
+    keeper: _keeper,
+  );
+  AuthSessionTelemetry? _telemetry;
+
+  /// Stream of the session states, the same object for the auth micro app's
+  /// whole life.
+  ///
+  /// Each listener first gets the session restored by [initialize], then one
+  /// state per change. It never adds an error and never closes.
+  Stream<SessionState> get sessionChanges => _publisher.stream;
+
+  /// Path of the sign-in route, which Core's guard opens while signed out.
+  String get signInPath => signInRoutePath;
+
+  @override
+  String get id => microAppId;
+
+  @override
+  Set<String> get storedKeys => const {AuthSessionLocalStore.key};
+
+  /// Registers the data source, restores the session from the secure store,
+  /// and completes the first state of [sessionChanges].
+  ///
+  /// It reads its context from `Injector.I`, under [microAppId], and uses
+  /// only its capabilities. It registers the demo data source there with
+  /// `registerSingleton`, and gives the repository the instance that call
+  /// returns: the demo, or the one already registered, which registering
+  /// leaves in place.
+  ///
+  /// Throws an [AuthDemoDataSourceInProductionException] before it touches
+  /// any store when the environment is production and the registered data
+  /// source is an [AuthDemoRemoteDataSource]. A stored session that can't be
+  /// used is discarded, and the user starts signed out.
+  @override
+  Future<void> initialize() async {
+    final context = Injector.I.get<MicroAppContext>(instanceName: microAppId)!;
+    final authRemoteDataSource = Injector.I
+        .registerSingleton<AuthRemoteDataSource>(
+          AuthDemoRemoteDataSource(
+            accessTokenLifetime: _demoAccessTokenLifetime,
+            refreshTokenLifetime: _demoRefreshTokenLifetime,
+            now: _now,
+          ),
+          instanceName: microAppId,
+        );
+    if (context.appInfo.environment == AppInfoEnvironment.production &&
+        authRemoteDataSource is AuthDemoRemoteDataSource) {
+      throw const AuthDemoDataSourceInProductionException();
+    }
+    await _telemetry?.stop();
+    final repository = AuthSessionRepositoryImpl(
+      dataSource: authRemoteDataSource,
+      localStore: AuthSessionLocalStore(store: context.secureKeyValueStore),
+      logger: context.logger,
+      crashReporter: context.crashReporter,
+      now: _now,
+    );
+    _telemetry = AuthSessionTelemetry(
+      keeper: _keeper,
+      logger: context.logger,
+      analytics: context.analytics,
+    )..start();
+    await AuthRestoreSessionUseCase(keeper: _keeper, repository: repository)();
+  }
+
+  @override
+  List<MicroAppRouteNode> get routes => [
+    MicroAppRoute(
+      path: signInRoutePath,
+      requiresAuthentication: false,
+      builder: (context, parameters, body) => const AuthSignInScreen(),
+    ),
+  ];
+
+  @override
+  List<LocalizationsDelegate<Object?>> get localizationsDelegates => const [
+    AuthLocalizations.delegate,
+  ];
+
+  @override
+  List<DataEndpointProvider> get dataEndpoints => const [];
+
+  @override
+  List<WidgetEndpointProvider> get widgetEndpoints => const [];
+
+  /// Stops the work [initialize] started, and resets the restore, so the
+  /// next listener of [sessionChanges] waits for the next [initialize].
+  ///
+  /// It keeps the session in memory and never closes [sessionChanges].
+  @override
+  Future<void> dispose() async {
+    final telemetry = _telemetry;
+    _telemetry = null;
+    await telemetry?.stop();
+    _keeper.resetRestore();
+  }
+}

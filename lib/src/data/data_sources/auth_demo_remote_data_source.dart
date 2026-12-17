@@ -12,12 +12,15 @@ import 'auth_remote_data_source.dart';
 /// network calls.
 ///
 /// Use this to run the auth micro app before a backend exists: in its
-/// example, in a micro app's example, and in tests.
+/// example, in a micro app's example, and in tests. In a test, register one
+/// with other settings under `auth` before the auth micro app initializes.
 ///
 /// This is **not** a mock of a real backend's protocol: it only answers the
 /// [AuthRemoteDataSource] contract.
 ///
-/// Built-in: the auth micro app refuses to start with it in the production
+/// Built-in: for now the auth micro app registers one in `Injector.I` under
+/// its id, `auth`, with access tokens that last 60 seconds and refresh tokens
+/// that last 5 minutes. It refuses to start with it in the production
 /// environment.
 ///
 /// Accounts:
@@ -43,14 +46,15 @@ import 'auth_remote_data_source.dart';
 ///   with [AuthExceptionType.tokenRejected].
 /// * Retired and revoked tokens are remembered only while the app runs.
 ///
-/// Usage from a host:
+/// Usage from a test, in a micro app listed before the auth micro app:
 /// ```dart
-/// final auth = AuthMicroApp(
-///   dataSource: AuthDemoRemoteDataSource(
-///     accessTokenLifetime: const Duration(seconds: 60),
-///     refreshTokenLifetime: const Duration(minutes: 5),
-///   ),
-/// );
+/// @override
+/// Future<void> initialize() async {
+///   Injector.I.registerSingleton<AuthRemoteDataSource>(
+///     AuthDemoRemoteDataSource(delay: Duration.zero),
+///     instanceName: AuthMicroApp.microAppId,
+///   );
+/// }
 /// ```
 final class AuthDemoRemoteDataSource implements AuthRemoteDataSource {
   /// Creates a demo data source.

@@ -9,16 +9,19 @@ import '../models/auth_token_model.dart';
 /// Contract through which the auth micro app signs the user in, renews the
 /// tokens, and revokes them.
 ///
-/// Use this to connect the auth micro app to a backend: implement it, and
-/// pass it to the auth micro app.
+/// Use this to connect the auth micro app to a backend. The auth micro app
+/// owns the implementation: it registers it in `Injector.I` under its id,
+/// `auth`, and resolves it from there when it initializes. A test that
+/// registers its own under `auth` first replaces it.
 ///
 /// This is **not** the API client: a real implementation sends its calls
 /// through the auth micro app's [ApiClient], which it reads when called, as
 /// `Injector.I.get<ApiClient>(instanceName: 'auth')!`.
 ///
 /// Built-in: [AuthDemoRemoteDataSource], which answers with demo accounts
-/// and makes no network call. The auth micro app refuses to start with it in
-/// the production environment.
+/// and makes no network call. For now it is the one the auth micro app
+/// registers, and the auth micro app refuses to start with it in the
+/// production environment.
 ///
 /// Rules:
 /// * Every method answers with a [Result] and never throws. A method that
