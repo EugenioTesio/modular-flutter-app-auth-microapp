@@ -1,8 +1,10 @@
 // Feature: The example wires the auth micro app like core_kit
 import 'package:auth_microapp/auth_microapp.dart';
+import 'package:auth_microapp_example/example_auth_lifecycle_watcher.dart';
 import 'package:auth_microapp_example/example_configuration.dart';
 import 'package:auth_microapp_example/sample/sample_micro_app.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -35,6 +37,33 @@ void main() {
       // Then
       expect(identical(sessionChanges, auth.sessionChanges), isTrue);
       expect(configuration.signInPath, '/auth/sign-in');
+    });
+
+    testWidgets('When its app wrappers are read, '
+        "Then the only one is the lifecycle watcher, over the auth micro "
+        "app's expiry check", (tester) async {
+      // Given
+      Widget? wrapped;
+      const child = SizedBox.shrink();
+      // When
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) =>
+              wrapped = configuration.appWrappers.single(context, child),
+        ),
+      );
+      // Then
+      expect(configuration.appWrappers, hasLength(1));
+      expect(
+        wrapped,
+        isA<ExampleAuthLifecycleWatcher>()
+            .having((watcher) => watcher.child, 'child', same(child))
+            .having(
+              (watcher) => watcher.onResume,
+              'onResume',
+              auth.checkSessionExpiry,
+            ),
+      );
     });
 
     test('When its telemetry is read, '

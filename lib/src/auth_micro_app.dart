@@ -10,6 +10,8 @@ import 'data/local/auth_session_local_store.dart';
 import 'data/repositories/auth_session_repository_impl.dart';
 import 'domain/auth_session_keeper.dart';
 import 'domain/entities/auth_credentials.dart';
+import 'domain/use_cases/check_expiry.dart';
+import 'domain/use_cases/end_session.dart';
 import 'domain/use_cases/restore_session.dart';
 import 'domain/use_cases/sign_in.dart';
 import 'exceptions/auth_demo_data_source_in_production_exception.dart';
@@ -101,6 +103,7 @@ final class AuthMicroApp implements MicroApp {
   );
   AuthSessionTelemetry? _telemetry;
   AuthSignInUseCase? _signInUseCase;
+  AuthCheckExpiryUseCase? _checkExpiryUseCase;
 
   /// Stream of the session states, the same object for the auth micro app's
   /// whole life.
@@ -161,6 +164,14 @@ final class AuthMicroApp implements MicroApp {
       analytics: context.analytics,
     )..start();
     _signInUseCase = AuthSignInUseCase(keeper: _keeper, repository: repository);
+    _checkExpiryUseCase = AuthCheckExpiryUseCase(
+      keeper: _keeper,
+      endSession: AuthEndSessionUseCase(
+        keeper: _keeper,
+        repository: repository,
+      ),
+      now: _now,
+    );
     await AuthRestoreSessionUseCase(keeper: _keeper, repository: repository)();
   }
 
@@ -176,6 +187,35 @@ final class AuthMicroApp implements MicroApp {
       return const Err(AuthException(type: AuthExceptionType.backendError));
     }
     return signIn(credentials);
+  }
+
+  /// Checks whether the session's refresh token has expired, and ends the
+  /// session when it has.
+  ///
+  /// Use this on every return to the foreground: `core_kit`'s lifecycle
+  /// watcher calls it from `AppLifecycleListener.onResume`.
+  ///
+  /// This is **not** a renewal: it never renews and never navigates. Core's
+  /// guard moves the user to sign-in once the session ends.
+  ///
+  /// It waits for the current restore, so called before [initialize] or
+  /// after [dispose], it runs after the next [initialize]. An expired
+  /// session is deleted from the secure store, then [sessionChanges] adds
+  /// `Unauthenticated()`. Signed out, or with a valid refresh token, nothing
+  /// changes and nothing is added: time in the background ends nothing by
+  /// itself.
+  ///
+  /// Usage from a host:
+  /// ```dart
+  /// AppLifecycleListener(onResume: () => unawaited(auth.checkSessionExpiry()));
+  /// ```
+  ///
+  /// Returns when the check is done. Never throws.
+  Future<void> checkSessionExpiry() async {
+    await _keeper.restored;
+    final checkExpiry = _checkExpiryUseCase;
+    if (checkExpiry == null) return;
+    await checkExpiry();
   }
 
   @override
@@ -210,6 +250,7 @@ final class AuthMicroApp implements MicroApp {
     final telemetry = _telemetry;
     _telemetry = null;
     _signInUseCase = null;
+    _checkExpiryUseCase = null;
     await telemetry?.stop();
     _keeper.resetRestore();
   }

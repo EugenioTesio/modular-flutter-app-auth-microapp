@@ -2,13 +2,15 @@ import 'package:auth_microapp/auth_microapp.dart';
 import 'package:core/core.dart';
 import 'package:switchable_state_riverpod/switchable_state_riverpod.dart';
 
+import 'example_auth_lifecycle_watcher.dart';
 import 'example_screens.dart';
 import 'sample/sample_micro_app.dart';
 
 /// Core configuration of the example, shared by `main` and the tests.
 ///
 /// It wires the auth micro app the way `core_kit`'s `.withAuth()` does:
-/// first among the micro apps, with its session stream and sign-in path. It
+/// first among the micro apps, with its session stream and sign-in path, and
+/// with [ExampleAuthLifecycleWatcher] as its only app wrapper. It
 /// passes no analytics, crash reporter, logger, or feature flags, so Core's
 /// own print what the auth micro app sends.
 abstract final class ExampleConfiguration {
@@ -44,6 +46,7 @@ abstract final class ExampleConfiguration {
     sessionChanges: auth.sessionChanges,
     signInPath: auth.signInPath,
     stateAdapter: stateAdapter,
+    appWrappers: [ExampleAuthLifecycleWatcher.wrapperFor(auth)],
     initialLocation: SampleMicroApp.homePath,
     notFoundBuilder: ExampleScreens.notFound,
     startupExceptionBuilder: ExampleScreens.startupFailed,
