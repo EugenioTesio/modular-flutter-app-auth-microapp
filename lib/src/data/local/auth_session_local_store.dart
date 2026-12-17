@@ -38,7 +38,8 @@ final class AuthSessionLocalStore {
   Future<Result<AuthStoredSessionModel?, AuthStoredSessionException>>
   read() async {
     final String? value;
-    switch (await _store.read(key)) {
+    final result = await _store.read(key);
+    switch (result) {
       case Err():
         return const Err(_unreadable);
       case Ok(value: final read):

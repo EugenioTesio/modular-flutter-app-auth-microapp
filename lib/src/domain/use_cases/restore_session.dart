@@ -23,6 +23,8 @@ final class AuthRestoreSessionUseCase {
   ///
   /// Never throws: a stored session that can't be used is discarded, and the
   /// user starts signed out.
-  Future<void> call() async =>
-      _keeper.completeRestore(await _repository.restore());
+  Future<void> call() async {
+    final session = await _repository.restore();
+    _keeper.completeRestore(session);
+  }
 }

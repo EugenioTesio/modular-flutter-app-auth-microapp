@@ -53,7 +53,8 @@ final class AuthSessionRepositoryImpl implements AuthSessionRepository {
 
   @override
   Future<AuthSession?> restore() async {
-    switch (await _localStore.read()) {
+    final stored = await _localStore.read();
+    switch (stored) {
       case Err(:final exception):
         await _discard(exception.type.name);
         return null;

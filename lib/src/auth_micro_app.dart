@@ -9,11 +9,15 @@ import 'data/data_sources/auth_remote_data_source.dart';
 import 'data/local/auth_session_local_store.dart';
 import 'data/repositories/auth_session_repository_impl.dart';
 import 'domain/auth_session_keeper.dart';
+import 'domain/entities/auth_credentials.dart';
 import 'domain/use_cases/restore_session.dart';
+import 'domain/use_cases/sign_in.dart';
 import 'exceptions/auth_demo_data_source_in_production_exception.dart';
+import 'exceptions/auth_exception.dart';
 import 'l10n/auth_localizations.dart';
 import 'presentation/analytics/auth_session_telemetry.dart';
 import 'presentation/session/auth_session_publisher.dart';
+import 'presentation/sign_in/auth_sign_in_form_state.dart';
 import 'presentation/sign_in/auth_sign_in_screen.dart';
 
 /// Micro app that signs the user in and out, keeps the tokens, and
@@ -96,6 +100,7 @@ final class AuthMicroApp implements MicroApp {
     keeper: _keeper,
   );
   AuthSessionTelemetry? _telemetry;
+  AuthSignInUseCase? _signInUseCase;
 
   /// Stream of the session states, the same object for the auth micro app's
   /// whole life.
@@ -155,7 +160,22 @@ final class AuthMicroApp implements MicroApp {
       logger: context.logger,
       analytics: context.analytics,
     )..start();
+    _signInUseCase = AuthSignInUseCase(keeper: _keeper, repository: repository);
     await AuthRestoreSessionUseCase(keeper: _keeper, repository: repository)();
+  }
+
+  /// Waits for the restore, then signs in through the use case that
+  /// [initialize] built; answers with a backend error when the auth micro
+  /// app was disposed meanwhile.
+  Future<Result<void, AuthException>> _signIn(
+    AuthCredentials credentials,
+  ) async {
+    await _keeper.restored;
+    final signIn = _signInUseCase;
+    if (signIn == null) {
+      return const Err(AuthException(type: AuthExceptionType.backendError));
+    }
+    return signIn(credentials);
   }
 
   @override
@@ -163,7 +183,10 @@ final class AuthMicroApp implements MicroApp {
     MicroAppRoute(
       path: signInRoutePath,
       requiresAuthentication: false,
-      builder: (context, parameters, body) => const AuthSignInScreen(),
+      builder: (context, parameters, body) => StateScope.group(
+        owns: [authSignInFormState],
+        child: AuthSignInScreen(signIn: _signIn),
+      ),
     ),
   ];
 
@@ -186,6 +209,7 @@ final class AuthMicroApp implements MicroApp {
   Future<void> dispose() async {
     final telemetry = _telemetry;
     _telemetry = null;
+    _signInUseCase = null;
     await telemetry?.stop();
     _keeper.resetRestore();
   }

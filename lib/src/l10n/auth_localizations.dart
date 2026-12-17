@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../exceptions/auth_exception.dart';
 import 'auth_localizations_en.dart';
 
 /// Texts of the auth micro app's screens and messages.
@@ -73,6 +74,21 @@ final class AuthLocalizations {
 
   /// Message shown for any other outcome.
   String get errorGeneral => _text('signIn.error.general');
+
+  /// Returns the message for a sign-in that didn't succeed.
+  ///
+  /// Parameters:
+  /// * [type] - The exception type of the attempt.
+  ///
+  /// Returns [errorInvalidCredentials], [errorAccountLocked], or
+  /// [errorUnreachable] for those types, and [errorGeneral] for any other.
+  String signInError(AuthExceptionType type) => switch (type) {
+    AuthExceptionType.invalidCredentials => errorInvalidCredentials,
+    AuthExceptionType.accountLocked => errorAccountLocked,
+    AuthExceptionType.unreachable => errorUnreachable,
+    AuthExceptionType.tokenRejected ||
+    AuthExceptionType.backendError => errorGeneral,
+  };
 }
 
 final class _AuthLocalizationsDelegate
