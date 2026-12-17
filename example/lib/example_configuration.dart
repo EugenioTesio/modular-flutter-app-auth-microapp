@@ -10,9 +10,11 @@ import 'sample/sample_micro_app.dart';
 ///
 /// It wires the auth micro app the way `core_kit`'s `.withAuth()` does:
 /// first among the micro apps, with its session stream and sign-in path, and
-/// with [ExampleAuthLifecycleWatcher] as its only app wrapper. It
-/// passes no analytics, crash reporter, logger, or feature flags, so Core's
-/// own print what the auth micro app sends.
+/// with [ExampleAuthLifecycleWatcher] as its only app wrapper and the auth
+/// micro app's [AuthMicroApp.apiCallInterceptor] as its only API
+/// interceptor, listed as is: it is Foundations' `ApiCallInterceptor`,
+/// which Core runs directly. It passes no analytics, crash reporter, logger,
+/// or feature flags, so Core's own print what the auth micro app sends.
 abstract final class ExampleConfiguration {
   /// State adapter of the example, given to both the auth micro app and
   /// Core.
@@ -47,6 +49,7 @@ abstract final class ExampleConfiguration {
     signInPath: auth.signInPath,
     stateAdapter: stateAdapter,
     appWrappers: [ExampleAuthLifecycleWatcher.wrapperFor(auth)],
+    apiInterceptors: [auth.apiCallInterceptor],
     initialLocation: SampleMicroApp.homePath,
     notFoundBuilder: ExampleScreens.notFound,
     startupExceptionBuilder: ExampleScreens.startupFailed,

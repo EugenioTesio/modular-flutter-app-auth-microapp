@@ -9,15 +9,18 @@ import 'data/data_sources/auth_remote_data_source.dart';
 import 'data/local/auth_session_local_store.dart';
 import 'data/repositories/auth_session_repository_impl.dart';
 import 'domain/auth_session_keeper.dart';
+import 'domain/entities/auth_session_end_reason.dart';
 import 'domain/entities/auth_credentials.dart';
 import 'domain/use_cases/check_expiry.dart';
 import 'domain/use_cases/end_session.dart';
+import 'domain/use_cases/renew_tokens.dart';
 import 'domain/use_cases/restore_session.dart';
 import 'domain/use_cases/sign_in.dart';
 import 'exceptions/auth_demo_data_source_in_production_exception.dart';
 import 'exceptions/auth_exception.dart';
 import 'l10n/auth_localizations.dart';
 import 'presentation/analytics/auth_session_telemetry.dart';
+import 'presentation/api/auth_api_call_interceptor.dart';
 import 'presentation/session/auth_session_publisher.dart';
 import 'presentation/sign_in/auth_sign_in_form_state.dart';
 import 'presentation/sign_in/auth_sign_in_screen.dart';
@@ -104,6 +107,40 @@ final class AuthMicroApp implements MicroApp {
   AuthSessionTelemetry? _telemetry;
   AuthSignInUseCase? _signInUseCase;
   AuthCheckExpiryUseCase? _checkExpiryUseCase;
+  AuthEndSessionUseCase? _endSessionUseCase;
+  AuthRenewTokensUseCase? _renewTokensUseCase;
+
+  /// Interceptor that a host lists last among its API interceptors, so every
+  /// call of every other micro app carries the signed-in user's access token.
+  ///
+  /// Before a call, it waits for the session to be restored, then:
+  /// * lets the auth micro app's own calls, and every call while signed out,
+  ///   through unchanged;
+  /// * ends the session and rejects the call as `unauthorized` when the
+  ///   refresh token has expired;
+  /// * sets `Authorization: Bearer <access token>`, after renewing the
+  ///   token when it expires within 30 seconds. One renewal runs at a time,
+  ///   and every call waiting for it gets its result;
+  /// * rejects the call as `unauthorized` when the backend refuses the
+  ///   renewal, which ends the session, or with the renewal's own
+  ///   [ApiException] when the backend can't be reached, which keeps it.
+  ///
+  /// When a call it gave a token comes back `unauthorized`, it renews the
+  /// token, unless another call already did, and asks for one retry with
+  /// the new token. A refused renewal ends the session, and the caller gets
+  /// the `401`.
+  ///
+  /// The same object for the auth micro app's whole life. Before
+  /// [initialize] and after [dispose], it waits for the next restore. The
+  /// token is written only into a call's headers: it is never returned,
+  /// logged, or published.
+  late final ApiCallInterceptor apiCallInterceptor = AuthApiCallInterceptor(
+    ownerId: microAppId,
+    keeper: _keeper,
+    now: _now,
+    renew: _renewTokens,
+    endSession: _endSession,
+  );
 
   /// Stream of the session states, the same object for the auth micro app's
   /// whole life.
@@ -164,12 +201,19 @@ final class AuthMicroApp implements MicroApp {
       analytics: context.analytics,
     )..start();
     _signInUseCase = AuthSignInUseCase(keeper: _keeper, repository: repository);
+    final endSession = AuthEndSessionUseCase(
+      keeper: _keeper,
+      repository: repository,
+    );
+    _endSessionUseCase = endSession;
+    _renewTokensUseCase = AuthRenewTokensUseCase(
+      keeper: _keeper,
+      repository: repository,
+      endSession: endSession,
+    );
     _checkExpiryUseCase = AuthCheckExpiryUseCase(
       keeper: _keeper,
-      endSession: AuthEndSessionUseCase(
-        keeper: _keeper,
-        repository: repository,
-      ),
+      endSession: endSession,
       now: _now,
     );
     await AuthRestoreSessionUseCase(keeper: _keeper, repository: repository)();
@@ -187,6 +231,22 @@ final class AuthMicroApp implements MicroApp {
       return const Err(AuthException(type: AuthExceptionType.backendError));
     }
     return signIn(credentials);
+  }
+
+  /// Renews the tokens through the use case that [initialize] built; a
+  /// renewal after [dispose] is discarded.
+  Future<AuthRenewalOutcome> _renewTokens() async {
+    final renewTokens = _renewTokensUseCase;
+    if (renewTokens == null) return const AuthRenewalDiscarded();
+    return renewTokens();
+  }
+
+  /// Ends the session through the use case that [initialize] built; does
+  /// nothing after [dispose].
+  Future<void> _endSession(AuthSessionEndReason reason) async {
+    final endSession = _endSessionUseCase;
+    if (endSession == null) return;
+    await endSession(reason);
   }
 
   /// Checks whether the session's refresh token has expired, and ends the
@@ -251,6 +311,8 @@ final class AuthMicroApp implements MicroApp {
     _telemetry = null;
     _signInUseCase = null;
     _checkExpiryUseCase = null;
+    _endSessionUseCase = null;
+    _renewTokensUseCase = null;
     await telemetry?.stop();
     _keeper.resetRestore();
   }

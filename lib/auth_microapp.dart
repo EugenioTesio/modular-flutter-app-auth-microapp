@@ -14,7 +14,10 @@
 /// `/auth/v1/sign-out` endpoint.
 ///
 /// This library exports:
-/// * [AuthMicroApp], the micro app a host lists first and connects to Core;
+/// * [AuthMicroApp], the micro app a host lists first and connects to Core,
+///   with its [AuthMicroApp.apiCallInterceptor], Foundations'
+///   `ApiCallInterceptor` that a host lists last so calls carry the access
+///   token;
 /// * [AuthRemoteDataSource], the contract of the auth micro app's backend,
 ///   which it registers in `Injector.I` and tests replace there, and the
 ///   models it returns, [AuthTokenModel] with its [AuthUserModel];

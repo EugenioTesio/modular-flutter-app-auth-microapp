@@ -31,8 +31,10 @@ final class SampleMicroApp implements MicroApp {
   List<MicroAppRouteNode> get routes => [
     MicroAppRoute(
       path: homePath,
-      builder: (context, parameters, body) =>
-          SampleScreen(session: _context!.session),
+      builder: (context, parameters, body) => SampleScreen(
+        session: _context!.session,
+        apiClient: _context!.apiClient,
+      ),
     ),
   ];
 

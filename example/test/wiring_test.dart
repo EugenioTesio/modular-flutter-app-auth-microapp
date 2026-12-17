@@ -66,6 +66,15 @@ void main() {
       );
     });
 
+    test('When its API interceptors are read, '
+        "Then the only one is the auth micro app's own", () {
+      // Given
+      // When
+      final interceptors = configuration.apiInterceptors;
+      // Then
+      expect(interceptors.single, same(auth.apiCallInterceptor));
+    });
+
     test('When its telemetry is read, '
         "Then it is Core's own, because the example passes none", () {
       // Given
