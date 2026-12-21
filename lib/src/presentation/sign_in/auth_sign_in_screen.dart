@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart' show Icons;
-import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart'
     show TextCapitalization, TextInputAction, TextInputType;
 import 'package:flutter/widgets.dart';
@@ -75,13 +72,6 @@ final class _AuthSignInScreenState extends State<AuthSignInScreen> {
         outcome == AuthExceptionType.accountLocked) {
       _password.clear();
     }
-    unawaited(
-      SemanticsService.sendAnnouncement(
-        View.of(context),
-        AuthLocalizations.of(context).signInError(outcome),
-        Directionality.of(context),
-      ),
-    );
   }
 
   @override
@@ -102,7 +92,12 @@ final class _AuthSignInScreenState extends State<AuthSignInScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (state.outcome case final outcome?) ...[
-                  // DsInlineMessage is a live region itself.
+                  // DsInlineMessage is a live region, which TalkBack and
+                  // VoiceOver read when it appears, so nothing else
+                  // announces it: an announcement too made TalkBack read
+                  // it twice. The controller removes the message while a
+                  // sign-in runs, so each failed attempt's message is a new
+                  // live region, and a repeated one is read again.
                   DsInlineMessage(
                     tone: DsFeedbackTone.error,
                     title: texts.errorTitle,

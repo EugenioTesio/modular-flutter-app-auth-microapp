@@ -20,6 +20,41 @@ void main() {
       await tester.enterText(passwordField, valid.password);
     }
 
+    const invalidMessage = 'The username or password is incorrect.';
+
+    // A live region is what TalkBack and VoiceOver read when the message
+    // appears, so the screen announces nothing itself.
+    Finder liveRegionAround(String text) => find.ancestor(
+      of: find.text(text),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics && (widget.properties.liveRegion ?? false),
+      ),
+    );
+
+    List<String> recordAnnouncements(WidgetTester tester) {
+      final announcements = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+          message,
+        ) async {
+          if (message case {
+            'type': 'announce',
+            'data': {'message': final String text},
+          }) {
+            announcements.add(text);
+          }
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility,
+          null,
+        ),
+      );
+      return announcements;
+    }
+
     Future<void> expectMeetsGuidelines(
       WidgetTester tester,
       String state,
@@ -99,32 +134,11 @@ void main() {
       });
 
       testWidgets('When a sign-in answers with an exception, '
-          'Then its message is announced, and sits in a live region', (
-        tester,
-      ) async {
+          'Then its message sits in a live region, and nothing else '
+          'announces it', (tester) async {
         // Given
         final semantics = tester.ensureSemantics();
-        final announcements = <String>[];
-        tester.binding.defaultBinaryMessenger
-            .setMockDecodedMessageHandler<Object?>(
-              SystemChannels.accessibility,
-              (message) async {
-                if (message case {
-                  'type': 'announce',
-                  'data': {'message': final String text},
-                }) {
-                  announcements.add(text);
-                }
-                return null;
-              },
-            );
-        addTearDown(
-          () => tester.binding.defaultBinaryMessenger
-              .setMockDecodedMessageHandler<Object?>(
-                SystemChannels.accessibility,
-                null,
-              ),
-        );
+        final announcements = recordAnnouncements(tester);
         final source = variant.create()
           ..answerSignIn(
             const Err(
@@ -137,15 +151,46 @@ void main() {
         await tester.tap(signInAction);
         await tester.pumpAndSettle();
         // Then
-        expect(announcements, ['The username or password is incorrect.']);
-        final region = find.ancestor(
-          of: find.text('The username or password is incorrect.'),
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics && (widget.properties.liveRegion ?? false),
-          ),
+        expect(find.text(invalidMessage), findsOneWidget);
+        expect(liveRegionAround(invalidMessage), findsOneWidget);
+        expect(announcements, isEmpty);
+        semantics.dispose();
+      });
+
+      testWidgets('When a second attempt fails the same way, '
+          'Then the message leaves while it runs, and comes back as a new '
+          'live region', (tester) async {
+        // Given
+        final semantics = tester.ensureSemantics();
+        final announcements = recordAnnouncements(tester);
+        final source = variant.create()
+          ..answerSignIn(
+            const Err(
+              AuthException(type: AuthExceptionType.invalidCredentials),
+            ),
+          );
+        final secondAnswer = source.answerSignInLater();
+        await AuthTestHost.start(tester, dataSource: source);
+        await fill(tester);
+        await tester.tap(signInAction);
+        await tester.pumpAndSettle();
+        final firstNode = tester.getSemantics(find.text(invalidMessage));
+        // When
+        await fill(tester);
+        await tester.tap(signInAction);
+        await tester.pump();
+        final whileRunning = find.text(invalidMessage).evaluate().length;
+        secondAnswer.complete(
+          const Err(AuthException(type: AuthExceptionType.invalidCredentials)),
         );
-        expect(region, findsOneWidget);
+        await tester.pumpAndSettle();
+        // Then
+        expect(whileRunning, 0);
+        expect(find.text(invalidMessage), findsOneWidget);
+        expect(liveRegionAround(invalidMessage), findsOneWidget);
+        final secondNode = tester.getSemantics(find.text(invalidMessage));
+        expect(secondNode.id, isNot(firstNode.id));
+        expect(announcements, isEmpty);
         semantics.dispose();
       });
 
