@@ -7,6 +7,34 @@ bumps the minor version. Releases are git tags `vX.Y.Z`.
 Each entry has the same sections, even when one is empty, and states the
 Foundations version it builds on.
 
+## 0.1.1
+
+**Builds on** Foundations **0.7.1**, pinned by the git tag `v0.7.1` of
+[`modular-flutter-app-foundations`](https://github.com/EugenioTesio/modular-flutter-app-foundations).
+Its host runs Core **0.4.1** or later, which pins the same Foundations. Tests
+start Core **0.4.1**, a development dependency only. Compatible with 0.1.0.
+
+### Added
+
+None.
+
+### Changed
+
+- The "Sign in" button stays above the on-screen keyboard while a field has
+  focus, through `design_system` 0.4.1. The keyboard used to hide it.
+
+### Deprecated
+
+None.
+
+### Removed
+
+None.
+
+### Breaking
+
+None.
+
 ## 0.1.0
 
 The first release. **Builds on** Foundations **0.7.0**, pinned by the git tag

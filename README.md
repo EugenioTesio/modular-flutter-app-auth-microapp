@@ -2,7 +2,7 @@
 
 The auth micro app signs the user in and out of the modular Flutter app, keeps
 the tokens, and publishes the session. Its only runtime dependencies are
-Flutter and Foundations **0.7.0**. Its host runs Core **0.4.0** or later,
+Flutter and Foundations **0.7.1**. Its host runs Core **0.4.1** or later,
 which gives it the host's state adapter.
 
 It is built for the
