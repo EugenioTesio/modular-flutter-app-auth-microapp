@@ -12,12 +12,39 @@ import '../support/controlled_clock.dart';
 void main() {
   final clock = ControlledClock();
 
+  group('Given a keeper without a session state store', () {
+    test('When its session state is read, Then it throws a StateError', () {
+      // Given
+      final keeper = AuthSessionKeeper();
+      // When
+      // Then
+      expect(() => keeper.sessionState, throwsStateError);
+    });
+
+    test('When the store is created twice, with two adapters, '
+        'Then the first store stays, with its state and its listeners', () {
+      // Given
+      final keeper = AuthSessionKeeper()
+        ..createSessionState(AuthTestStateAdapters.all['Riverpod']!);
+      final first = keeper.sessionState;
+      final states = <SessionState>[];
+      first.listen((_, current) => states.add(current));
+      final session = AuthTestSessions.ada(now: clock.now());
+      // When
+      keeper.createSessionState(AuthTestStateAdapters.all['Cubit']!);
+      keeper.completeRestore(session);
+      // Then
+      expect(keeper.sessionState, same(first));
+      expect(states, [Authenticated(session.identity)]);
+    });
+  });
+
   for (final MapEntry(key: name, value: adapter)
       in AuthTestStateAdapters.all.entries) {
     group('Given the $name state adapter', () {
       group('Given a new keeper', () {
         late AuthSessionKeeper keeper;
-        setUp(() => keeper = AuthSessionKeeper(stateAdapter: adapter));
+        setUp(() => keeper = AuthSessionKeeper()..createSessionState(adapter));
 
         test('When nothing happened, '
             'Then it holds no session, its epoch is 0, it is not restored, '
@@ -79,7 +106,8 @@ void main() {
         late List<SessionState> states;
         late List<AuthSessionEvent> events;
         setUp(() {
-          keeper = AuthSessionKeeper(stateAdapter: adapter)
+          keeper = AuthSessionKeeper()
+            ..createSessionState(adapter)
             ..completeRestore(null);
           states = [];
           events = [];

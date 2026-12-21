@@ -53,6 +53,9 @@ import 'presentation/sign_in/auth_sign_in_screen.dart';
 ///   test registered one under [microAppId] before [initialize] runs,
 ///   registering does nothing and returns the test's, which the auth micro
 ///   app uses instead of the demo.
+/// * [initialize] makes the session state store with the host's state
+///   adapter, which Core registers in `Injector.I` from version 0.4.0 on. The
+///   host gives the adapter to Core only.
 /// * [initialize] reads only the secure store, never the network. In the
 ///   production environment it refuses the demo data source with an
 ///   [AuthDemoDataSourceInProductionException].
@@ -68,8 +71,7 @@ import 'presentation/sign_in/auth_sign_in_screen.dart';
 ///
 /// Usage from a host:
 /// ```dart
-/// const stateAdapter = RiverpodStateAdapter();
-/// final auth = AuthMicroApp(stateAdapter: stateAdapter);
+/// final auth = AuthMicroApp();
 ///
 /// await CoreBootstrap.run(
 ///   runApp,
@@ -78,7 +80,8 @@ import 'presentation/sign_in/auth_sign_in_screen.dart';
 ///     microApps: [auth, ...otherMicroApps],
 ///     sessionChanges: auth.sessionChanges,
 ///     signInPath: auth.signInPath,
-///     stateAdapter: stateAdapter,
+///     apiInterceptors: [...apiInterceptors, auth.apiCallInterceptor],
+///     stateAdapter: const RiverpodStateAdapter(),
 ///   ),
 /// );
 /// ```
@@ -86,14 +89,10 @@ final class AuthMicroApp implements MicroApp {
   /// Creates the auth micro app.
   ///
   /// Parameters:
-  /// * [stateAdapter] - The host's state adapter, the one it gives Core. The
-  ///   auth micro app makes its session state store with it, and keeps the
-  ///   tokens out of every store.
   /// * `now` - Optional source of the current time; defaults to
   ///   [DateTime.now]. Tests pass a controlled one, which the demo data
   ///   source also uses.
-  AuthMicroApp({required StateAdapter stateAdapter, this._now = DateTime.now})
-    : _keeper = AuthSessionKeeper(stateAdapter: stateAdapter);
+  AuthMicroApp({this._now = DateTime.now});
 
   /// Identifier of the auth micro app: `auth`.
   static const String microAppId = 'auth';
@@ -105,7 +104,7 @@ final class AuthMicroApp implements MicroApp {
   static const Duration _demoRefreshTokenLifetime = Duration(minutes: 5);
 
   final DateTime Function() _now;
-  final AuthSessionKeeper _keeper;
+  final AuthSessionKeeper _keeper = AuthSessionKeeper();
   late final AuthSessionPublisher _publisher = AuthSessionPublisher(
     keeper: _keeper,
   );
@@ -170,7 +169,9 @@ final class AuthMicroApp implements MicroApp {
   /// and completes the first state of [sessionChanges].
   ///
   /// It reads its context from `Injector.I`, under [microAppId], and uses
-  /// only its capabilities. It registers the demo data source there with
+  /// only its capabilities. It reads the host's [StateAdapter] there too,
+  /// unnamed, and makes the session state store with it the first time it
+  /// runs. It registers the demo data source there with
   /// `registerSingleton`, and gives the repository the instance that call
   /// returns: the demo, or the one already registered, which registering
   /// leaves in place.
@@ -182,6 +183,7 @@ final class AuthMicroApp implements MicroApp {
   @override
   Future<void> initialize() async {
     final context = Injector.I.get<MicroAppContext>(instanceName: microAppId)!;
+    final stateAdapter = Injector.I.get<StateAdapter>()!;
     final authRemoteDataSource = Injector.I
         .registerSingleton<AuthRemoteDataSource>(
           AuthDemoRemoteDataSource(
@@ -195,6 +197,7 @@ final class AuthMicroApp implements MicroApp {
         authRemoteDataSource is AuthDemoRemoteDataSource) {
       throw const AuthDemoDataSourceInProductionException();
     }
+    _keeper.createSessionState(stateAdapter);
     await _telemetry?.stop();
     final repository = AuthSessionRepositoryImpl(
       dataSource: authRemoteDataSource,

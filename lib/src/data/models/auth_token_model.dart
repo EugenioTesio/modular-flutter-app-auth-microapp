@@ -1,3 +1,4 @@
+/// @docImport '../data_sources/auth_demo_remote_data_source.dart';
 /// @docImport '../data_sources/auth_remote_data_source.dart';
 library;
 
@@ -13,6 +14,8 @@ import 'auth_user_model.dart';
 /// This is **not** the stored session, and not an entity: the auth micro app
 /// turns it into the session's tokens, computing each expiry from the
 /// lifetimes when the answer arrives.
+///
+/// Built-in: [AuthDemoRemoteDataSource] answers with one, with random tokens.
 ///
 /// Rules:
 /// * A sign-in answer has both tokens, both lifetimes, and a [user].

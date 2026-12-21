@@ -25,7 +25,8 @@ void main() {
     setUp(() {
       clock = ControlledClock();
       store = AuthTestStore();
-      keeper = AuthSessionKeeper(stateAdapter: AuthTestStateAdapters.riverpod)
+      keeper = AuthSessionKeeper()
+        ..createSessionState(AuthTestStateAdapters.riverpod)
         ..completeRestore(null);
       timeline = [];
       keeper.sessionState.listen((_, state) => timeline.add('publish $state'));

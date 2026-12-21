@@ -19,19 +19,24 @@ import 'events/auth_session_event.dart';
 ///   [sessionState]: a store made with the host's adapter, which the keeper
 ///   owns for its whole life.
 ///
+/// The keeper exists before Core starts, because hosts read the auth micro
+/// app's stream and interceptor while building their configuration. The
+/// host's adapter comes later, from `Injector.I`, so the auth micro app's
+/// `initialize` gives it to [createSessionState] before the restore.
+///
 /// Rules:
 /// * [epoch] starts at 0 and rises on every sign-in and every end of session.
 ///   A renewal counts only under the epoch it started in.
 /// * A state equal to the one held in [sessionState] is never published
 ///   again.
 /// * [sessionState] and [events] never close.
+/// * Everything that reads [sessionState] waits for [restored] first.
 final class AuthSessionKeeper {
-  /// Creates a keeper that holds no session and hasn't restored yet.
-  ///
-  /// Parameters:
-  /// * [stateAdapter] - The host's state adapter, which makes [sessionState].
-  AuthSessionKeeper({required StateAdapter stateAdapter})
-    : sessionState = stateAdapter.create<SessionState>(const Unauthenticated());
+  /// Creates a keeper that holds no session, has no [sessionState] yet, and
+  /// hasn't restored.
+  AuthSessionKeeper();
+
+  StateStore<SessionState>? _sessionState;
 
   /// Store of the published session state, `Unauthenticated()` until the
   /// restore completes. Never closed.
@@ -39,7 +44,25 @@ final class AuthSessionKeeper {
   /// Only the keeper writes it. Read its value, `watch` or `select` it in a
   /// widget, or `listen` to it. Depending on the adapter, a listener runs
   /// inside the write or shortly after it.
-  final StateStore<SessionState> sessionState;
+  ///
+  /// Throws a [StateError] before [createSessionState].
+  StateStore<SessionState> get sessionState =>
+      _sessionState ??
+      (throw StateError('AuthSessionKeeper: createSessionState comes first'));
+
+  /// Creates [sessionState] with the host's adapter, the first time only.
+  ///
+  /// Parameters:
+  /// * [stateAdapter] - The host's state adapter, which the auth micro app's
+  ///   `initialize` reads from `Injector.I`.
+  ///
+  /// A later call, from a later `initialize`, keeps the first store, so its
+  /// listeners stay.
+  void createSessionState(StateAdapter stateAdapter) {
+    _sessionState ??= stateAdapter.create<SessionState>(
+      const Unauthenticated(),
+    );
+  }
 
   final StreamController<AuthSessionEvent> _events =
       StreamController.broadcast();

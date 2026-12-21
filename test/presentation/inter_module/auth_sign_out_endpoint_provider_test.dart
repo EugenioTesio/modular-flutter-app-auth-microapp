@@ -12,7 +12,6 @@ import '../../support/auth_probe_micro_app.dart';
 import '../../support/auth_renewal_harness.dart';
 import '../../support/auth_test_host.dart';
 import '../../support/auth_test_sessions.dart';
-import '../../support/auth_test_state_adapters.dart';
 import '../../support/auth_test_store.dart';
 import '../../support/data_source_variants.dart';
 
@@ -24,7 +23,7 @@ void main() {
       test('When the auth micro app declares its data endpoints, '
           'Then the only one is /auth/v1/sign-out, with no parameters', () {
         // Given
-        final auth = AuthMicroApp(stateAdapter: AuthTestStateAdapters.riverpod);
+        final auth = AuthMicroApp();
         // When
         final endpoints = auth.dataEndpoints;
         // Then
@@ -36,7 +35,7 @@ void main() {
       test('When it is requested before the session is restored, '
           'Then it answers only after the restore', () async {
         // Given
-        final auth = AuthMicroApp(stateAdapter: AuthTestStateAdapters.riverpod);
+        final auth = AuthMicroApp();
         var answered = false;
         // When
         unawaited(

@@ -78,9 +78,8 @@ final class AuthRenewalHarness {
   late final ScriptedRemoteDataSource source = variant.create(now: clock.now);
 
   /// Keeper of the session.
-  final AuthSessionKeeper keeper = AuthSessionKeeper(
-    stateAdapter: AuthTestStateAdapters.riverpod,
-  );
+  final AuthSessionKeeper keeper = AuthSessionKeeper()
+    ..createSessionState(AuthTestStateAdapters.riverpod);
 
   /// Logger the repository and the telemetry write to.
   final CoreAppLogger logger = CoreAppLogger();

@@ -1,3 +1,4 @@
+/// @docImport '../data_sources/auth_demo_remote_data_source.dart';
 /// @docImport 'package:foundations/foundations.dart';
 /// @docImport 'auth_token_model.dart';
 library;
@@ -10,6 +11,9 @@ library;
 /// This is **not** [UserIdentity], the entity the rest of the app sees: the
 /// auth micro app's repository turns this model into one, so a data source
 /// never builds entities.
+///
+/// Built-in: [AuthDemoRemoteDataSource] answers each sign-in with its
+/// account's user, and each renewal with none.
 ///
 /// Rules:
 /// * [userId] is opaque, stable, and never empty: never an email address or

@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/auth_renewal_harness.dart';
 import '../../support/auth_test_sessions.dart';
 import '../../support/data_source_variants.dart';
+import '../../support/recorded_output.dart';
 
 void main() {
   AuthDataSourceVariants.forEach((variant) {
@@ -77,12 +78,11 @@ void main() {
           (entry) => entry.message == 'Revocation failed',
         );
         expect(warning.context, {'cause': 'unreachable'});
-        final output = [
+        final output = RecordedOutput.textOf([
           ...harness.logs,
-          ...harness.logs.map((entry) => entry.context),
-          ...harness.analyticsEvents.map((event) => event.properties),
+          ...harness.analyticsEvents,
           ...harness.events,
-        ].join('\n');
+        ]);
         expect(output, isNot(contains(AuthTestSessions.adaAccessToken)));
         expect(output, isNot(contains(AuthTestSessions.adaRefreshToken)));
       });

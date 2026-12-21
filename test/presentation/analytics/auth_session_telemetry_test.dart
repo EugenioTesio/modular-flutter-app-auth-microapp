@@ -18,7 +18,8 @@ void main() {
   late List<CoreAnalyticsEvent> events;
 
   setUp(() {
-    keeper = AuthSessionKeeper(stateAdapter: AuthTestStateAdapters.riverpod);
+    keeper = AuthSessionKeeper()
+      ..createSessionState(AuthTestStateAdapters.riverpod);
     logger = CoreAppLogger();
     analytics = CoreAnalytics();
     entries = [];

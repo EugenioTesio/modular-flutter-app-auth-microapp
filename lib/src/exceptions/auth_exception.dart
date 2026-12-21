@@ -6,6 +6,19 @@ import 'package:foundations/foundations.dart';
 /// Type of outcome when signing in, renewing, or revoking doesn't succeed.
 ///
 /// Use this to tell apart the outcomes an [AuthRemoteDataSource] returns.
+///
+/// This is **not** an API call's outcome: a data source maps those, such as
+/// `noConnectivity`, to one of these, and keeps the call's [ApiException] in
+/// [AuthException.apiException].
+///
+/// Built-in: the sign-in screen shows one message per type, and the
+/// interceptor ends the session on [tokenRejected] and keeps it on
+/// [unreachable] and [backendError].
+///
+/// Usage from a data source:
+/// ```dart
+/// return const Err(AuthException(type: AuthExceptionType.accountLocked));
+/// ```
 enum AuthExceptionType {
   /// The username and password don't match an account.
   invalidCredentials,

@@ -9,13 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/auth_probe_micro_app.dart';
 import '../support/auth_test_host.dart';
 import '../support/auth_test_sessions.dart';
-import '../support/auth_test_state_adapters.dart';
 import '../support/auth_test_store.dart';
 import '../support/scripted_remote_data_source.dart';
 
 void main() {
-  AuthMicroApp createAuth() =>
-      AuthMicroApp(stateAdapter: AuthTestStateAdapters.riverpod);
+  AuthMicroApp createAuth() => AuthMicroApp();
 
   AuthTestStore storeWithSession() {
     final session = AuthTestSessions.ada(now: DateTime.now());

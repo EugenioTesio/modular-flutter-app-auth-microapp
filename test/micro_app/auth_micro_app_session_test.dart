@@ -1,4 +1,5 @@
-// Feature: The auth micro app's session across checks, retries and restarts
+// Feature: The auth micro app's session across checks, retries and restarts,
+// in a store made with the host's state adapter
 import 'dart:async';
 
 import 'package:auth_microapp/auth_microapp.dart';
@@ -14,6 +15,7 @@ import '../support/auth_test_sessions.dart';
 import '../support/auth_test_state_adapters.dart';
 import '../support/auth_test_store.dart';
 import '../support/controlled_clock.dart';
+import '../support/recording_state_adapter.dart';
 import '../support/scripted_remote_data_source.dart';
 
 void main() {
@@ -24,10 +26,7 @@ void main() {
   setUp(() {
     clock = ControlledClock();
     store = AuthTestStore();
-    auth = AuthMicroApp(
-      stateAdapter: AuthTestStateAdapters.riverpod,
-      now: clock.now,
-    );
+    auth = AuthMicroApp(now: clock.now);
   });
 
   void storeSession({
@@ -168,6 +167,32 @@ void main() {
       expect(states.toSet(), {
         const Authenticated(AuthTestSessions.adaIdentity),
       });
+      expect(find.text(AuthProbeMicroApp.homeTitle), findsOneWidget);
+    });
+  });
+
+  group('Given a host whose state adapter records the stores it makes', () {
+    testWidgets('When Core starts and restarts, '
+        "Then the auth micro app makes one session state store, with the "
+        "host's adapter from Injector.I", (tester) async {
+      // Given
+      final stateAdapter = RecordingStateAdapter(
+        AuthTestStateAdapters.riverpod,
+      );
+      storeSession(refreshTokenLifetime: const Duration(days: 30));
+      // When
+      final host = await AuthTestHost.start(
+        tester,
+        auth: auth,
+        store: store,
+        dataSource: ScriptedRemoteDataSource(),
+        stateAdapter: stateAdapter,
+      );
+      await host.restart(tester);
+      // Then
+      expect(stateAdapter.initialValues.whereType<SessionState>(), [
+        const Unauthenticated(),
+      ]);
       expect(find.text(AuthProbeMicroApp.homeTitle), findsOneWidget);
     });
   });

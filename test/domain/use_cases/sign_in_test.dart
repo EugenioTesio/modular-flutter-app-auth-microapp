@@ -30,7 +30,8 @@ void main() {
         clock = ControlledClock();
         store = AuthTestStore();
         source = variant.create(now: clock.now);
-        keeper = AuthSessionKeeper(stateAdapter: AuthTestStateAdapters.riverpod)
+        keeper = AuthSessionKeeper()
+          ..createSessionState(AuthTestStateAdapters.riverpod)
           ..completeRestore(null);
         entries = [];
         reports = [];

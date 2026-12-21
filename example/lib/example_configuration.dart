@@ -16,18 +16,17 @@ import 'sample/sample_micro_app.dart';
 /// which Core runs directly. It passes no analytics, crash reporter, logger,
 /// or feature flags, so Core's own print what the auth micro app sends.
 abstract final class ExampleConfiguration {
-  /// State adapter of the example, given to both the auth micro app and
-  /// Core.
+  /// State adapter of the example, given to Core only. Core registers it in
+  /// `Injector.I`, where the auth micro app reads it.
   static const StateAdapter stateAdapter = RiverpodStateAdapter();
 
   /// Address every environment uses. The `.invalid` domain never resolves,
   /// so the example needs no backend.
   static final Uri baseUrl = Uri.parse('https://api.auth-example.invalid');
 
-  /// Returns the auth micro app, over the example's state adapter. It
-  /// brings its own demo data source: access tokens that last 60 seconds,
-  /// and refresh tokens that last 5 minutes.
-  static AuthMicroApp createAuth() => AuthMicroApp(stateAdapter: stateAdapter);
+  /// Returns the auth micro app. It brings its own demo data source: access
+  /// tokens that last 60 seconds, and refresh tokens that last 5 minutes.
+  static AuthMicroApp createAuth() => AuthMicroApp();
 
   /// Returns the example's Core configuration.
   ///

@@ -24,6 +24,9 @@ import 'auth_test_store.dart';
 /// before the auth micro app, which registers it first on every start,
 /// restart, and retry.
 ///
+/// The host gives its [stateAdapter] to Core only. Core registers it in
+/// `Injector.I`, where the auth micro app reads it.
+///
 /// Core reads app information and the install marker through plugins.
 /// `flutter test` registers neither, and Core catches that and goes on, but
 /// the replies arrive on the real event loop, which a widget test doesn't
@@ -38,6 +41,7 @@ final class AuthTestHost {
     required this.store,
     required this.environment,
     required this.dataSource,
+    required this.stateAdapter,
   });
 
   /// Address every environment uses. The `.invalid` domain never resolves.
@@ -61,6 +65,9 @@ final class AuthTestHost {
   /// Optional data source registered before the auth micro app initializes;
   /// `null` keeps the auth micro app's demo.
   final AuthRemoteDataSource? dataSource;
+
+  /// State adapter the host gives Core.
+  final StateAdapter stateAdapter;
 
   /// Core's logger, given to Core as the host's.
   final CoreAppLogger logger = CoreAppLogger();
@@ -109,6 +116,8 @@ final class AuthTestHost {
   /// * [store] - Optional secure store of the auth micro app; defaults to an
   ///   empty one.
   /// * [probe] - Optional probe; defaults to one that initializes normally.
+  /// * [stateAdapter] - State adapter the host gives Core; defaults to
+  ///   Riverpod.
   static Future<AuthTestHost> start(
     WidgetTester tester, {
     AuthMicroApp? auth,
@@ -116,13 +125,15 @@ final class AuthTestHost {
     AppInfoEnvironment environment = AppInfoEnvironment.development,
     AuthTestStore? store,
     AuthProbeMicroApp? probe,
+    StateAdapter stateAdapter = AuthTestStateAdapters.riverpod,
   }) async {
     final host = AuthTestHost._(
-      auth: auth ?? AuthMicroApp(stateAdapter: AuthTestStateAdapters.riverpod),
+      auth: auth ?? AuthMicroApp(),
       probe: probe ?? AuthProbeMicroApp(),
       store: store ?? AuthTestStore(),
       environment: environment,
       dataSource: dataSource,
+      stateAdapter: stateAdapter,
     );
     final subscriptions = [
       host.logger.entries.listen(host.logs.add),
@@ -216,6 +227,7 @@ final class AuthTestHost {
     },
     sessionChanges: auth.sessionChanges,
     signInPath: auth.signInPath,
+    apiInterceptors: [auth.apiCallInterceptor],
     analytics: analytics,
     crashReporter: crashReporter,
     logger: logger,
@@ -225,7 +237,7 @@ final class AuthTestHost {
         store,
         instanceName: AuthMicroApp.microAppId,
       ),
-    stateAdapter: AuthTestStateAdapters.riverpod,
+    stateAdapter: stateAdapter,
     initialLocation: AuthProbeMicroApp.homePath,
     notFoundBuilder: (context, location) =>
         AuthTestScreen(title: 'Not found: $location'),

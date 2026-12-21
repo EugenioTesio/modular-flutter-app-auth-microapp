@@ -21,7 +21,7 @@ void main() {
       late AuthSessionPublisher publisher;
 
       setUp(() {
-        keeper = AuthSessionKeeper(stateAdapter: adapter);
+        keeper = AuthSessionKeeper()..createSessionState(adapter);
         publisher = AuthSessionPublisher(keeper: keeper);
       });
 

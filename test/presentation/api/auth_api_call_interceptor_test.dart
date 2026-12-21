@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/auth_renewal_harness.dart';
 import '../../support/auth_test_sessions.dart';
 import '../../support/data_source_variants.dart';
+import '../../support/recorded_output.dart';
 
 void main() {
   AuthDataSourceVariants.forEach((variant) {
@@ -224,14 +225,14 @@ void main() {
         final results = [await call(), await call()];
         await pumpEventQueue();
         // Then
-        final written = [
+        final written = RecordedOutput.textOf([
           ...harness.logs,
           ...harness.analyticsEvents,
           ...harness.states,
           ...harness.events,
           ...results,
           harness.keeper.current,
-        ].map((value) => value.toString()).join('\n');
+        ]);
         for (final token in [
           AuthTestSessions.adaAccessToken,
           AuthTestSessions.adaRefreshToken,

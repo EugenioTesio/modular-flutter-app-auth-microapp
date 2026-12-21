@@ -13,6 +13,7 @@ import '../../support/auth_test_state_adapters.dart';
 import '../../support/auth_test_store.dart';
 import '../../support/controlled_clock.dart';
 import '../../support/data_source_variants.dart';
+import '../../support/recorded_output.dart';
 import '../../support/scripted_remote_data_source.dart';
 
 void main() {
@@ -29,9 +30,8 @@ void main() {
         clock = ControlledClock();
         store = AuthTestStore();
         source = variant.create(now: clock.now);
-        keeper = AuthSessionKeeper(
-          stateAdapter: AuthTestStateAdapters.riverpod,
-        );
+        keeper = AuthSessionKeeper()
+          ..createSessionState(AuthTestStateAdapters.riverpod);
         entries = [];
         final logger = CoreAppLogger()..entries.listen(entries.add);
         restore = AuthRestoreSessionUseCase(
@@ -122,7 +122,7 @@ void main() {
           ]);
           expect(entries.single.message, 'Stored session discarded');
           expect(entries.single.context, {'cause': cause});
-          expect(entries.single.toString(), isNot(contains(value)));
+          expect(RecordedOutput.textOf(entries), isNot(contains(value)));
           expectNoNetwork();
         });
       }
