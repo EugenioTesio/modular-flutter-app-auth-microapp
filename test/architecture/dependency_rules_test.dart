@@ -22,13 +22,13 @@ void main() {
     });
 
     test('When the Foundations dependency is read, '
-        'Then it is pinned to the v0.7.0 tag', () {
+        'Then it is pinned to the v0.7.1 tag', () {
       // Given
       final dependencies = pubspec['dependencies'] as YamlMap;
       // When
       final git = (dependencies['foundations'] as YamlMap)['git'] as YamlMap;
       // Then
-      expect(git['ref'], 'v0.7.0');
+      expect(git['ref'], 'v0.7.1');
     });
   });
 
