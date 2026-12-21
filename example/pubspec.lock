@@ -68,11 +68,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.3.0"
-      resolved-ref: "182ac173e3a52b7ef70a213d08ab4bb08a27dc41"
+      ref: "v0.4.0"
+      resolved-ref: "23901eb19c06647b2629eabd88907d7efb228e43"
       url: "https://github.com/EugenioTesio/modular-flutter-app-core.git"
     source: git
-    version: "0.3.0"
+    version: "0.4.0"
   crypto:
     dependency: transitive
     description:
