@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.example.auth_microapp_example"
-    compileSdk = flutter.compileSdkVersion
+    // Core's permission_handler resolves permission_handler_android 14.2,
+    // which requires apps to compile against Android 37; Flutter's default
+    // is 36. targetSdk and minSdk keep Flutter's defaults.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
